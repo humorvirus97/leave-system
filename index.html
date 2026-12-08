@@ -36,7 +36,7 @@
     .nav button { flex: 1; margin: 0; border-radius: 0; background: #fff; color: var(--muted); font-size: 12px; padding: 10px 4px; font-weight: normal; }
     .nav button.active { color: var(--primary); font-weight: bold; border-top: 2px solid var(--primary); }
     .hidden { display: none !important; }
-    #loading { position: fixed; inset: 0; background: rgba(255,255,255,0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 99; font-weight: bold; color: var(--primary); }
+    #loading { position: fixed; inset: 0; background: rgba(255,255,255,0.92); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 99; font-weight: bold; color: var(--primary); padding: 20px; text-align: center; word-break: break-all; }
   </style>
 </head>
 <body>
@@ -135,6 +135,10 @@
   let currentUserId = "";
   let appData = {};
 
+  function setStatus(msg) {
+    document.getElementById('loading').innerText = msg;
+  }
+
   async function apiCall(payload) {
     document.getElementById('loading').classList.remove('hidden');
     try {
@@ -156,20 +160,27 @@
 
   async function init() {
     try {
+      setStatus("步驟 1/4：初始化 LIFF...");
       await liff.init({ liffId: LIFF_ID });
+
+      setStatus("步驟 2/4：檢查 LINE 登入狀態...");
       if (!liff.isLoggedIn()) {
+        setStatus("未登入，正在跳轉 LINE 登入...");
         liff.login();
         return;
       }
+
+      setStatus("步驟 3/4：取得 LINE 個人資料...");
       const profile = await liff.getProfile();
       currentUserId = profile.userId;
 
+      setStatus("步驟 4/4：連線至 GAS 後端...");
       appData = await apiCall({ action: 'getInitData', userId: currentUserId });
 
       if (!appData.isBound) {
         const unitSel = document.getElementById('b-unit');
         unitSel.innerHTML = appData.units.map(u =>
-          `<option value="${u.所屬中隊}\vert{}${u.所屬區隊}">${u.所屬中隊} - ${u.所屬區隊}</option>`
+          `<option value="${u.所屬中隊}|${u.所屬區隊}">${u.所屬中隊} - ${u.所屬區隊}</option>`
         ).join('');
         document.getElementById('view-bind').classList.remove('hidden');
         return;
@@ -177,7 +188,8 @@
 
       setupUI();
     } catch (e) {
-      document.getElementById('loading').innerText = "初始化失敗：" + e.message;
+      document.getElementById('loading').classList.remove('hidden');
+      setStatus("❌ 發生錯誤：" + (e.message || JSON.stringify(e)));
     }
   }
 
@@ -333,4 +345,16 @@
     document.getElementById('overview-list').innerHTML = list.map(r => `
       <div class="list-item">
         <div><strong>${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</strong></div>
-        <div style="margin-top:4px;">${r.姓名}（${r.所屬區隊}）｜<span class="badge bg
+        <div style="margin-top:4px;">${r.姓名}（${r.所屬區隊}）｜<span class="badge bg-ok">${r.假別}</span></div>
+      </div>
+    `).join('') || '<p style="color:#888;font-size:13px;">當日無核准請假人員</p>';
+  }
+
+  function formatDT(val) {
+    return String(val || '').replace('T', ' ').substring(0, 16);
+  }
+
+  init();
+</script>
+</body>
+</html>

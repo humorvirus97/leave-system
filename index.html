@@ -57,7 +57,7 @@
     <input type="text" id="b-studentId" placeholder="例如：115001">
     <label>姓名</label>
     <input type="text" id="b-name" placeholder="請輸入真實姓名">
-    <label>所屬單位（中隊 / 區隊）</label>
+    <label>所屬單位（中隊 / 班級）</label>
     <select id="b-unit"></select>
     <label>電子信箱 (Email)</label>
     <input type="email" id="b-email" placeholder="用於接收審核通知">
@@ -67,7 +67,7 @@
   <!-- 分頁 1：我要請假 (學員) -->
   <div id="view-apply" class="card hidden">
     <h3>填寫請假單</h3>
-    <label>假別</label>
+    <label>假別（僅顯示您擁有的假別額度）</label>
     <select id="a-type"></select>
     <label>開始時間</label>
     <input type="datetime-local" id="a-start">
@@ -180,7 +180,7 @@
       if (!appData.isBound) {
         const unitSel = document.getElementById('b-unit');
         unitSel.innerHTML = appData.units.map(u =>
-          `<option value="${u.所屬中隊}|${u.所屬區隊}">${u.所屬中隊} - ${u.所屬區隊}</option>`
+          `<option value="${u.所屬中隊}|${u.班級}">${u.所屬中隊} - ${u.班級}</option>`
         ).join('');
         document.getElementById('view-bind').classList.remove('hidden');
         return;
@@ -209,9 +209,10 @@
       document.getElementById('nav-review').classList.add('hidden');
     }
 
-    document.getElementById('a-type').innerHTML = appData.leaveTypes.map(t =>
-      `<option value="${t.假別名稱}">${t.假別名稱}</option>`
-    ).join('');
+    // 僅顯示該學員在 Leave_Balances 中擁有的假別
+    document.getElementById('a-type').innerHTML = appData.balances.map(b =>
+      `<option value="${b.假別名稱}">${b.假別名稱}（剩餘 ${b.剩餘天數} 天）</option>`
+    ).join('') || '<option value="">尚無可用假別</option>';
 
     document.getElementById('balance-list').innerHTML = appData.balances.map(b => `
       <div class="bal-box">
@@ -242,7 +243,7 @@
       document.getElementById('pending-list').innerHTML = appData.pendingReviews.map(r => `
         <div class="list-item">
           <div style="display:flex;justify-content:space-between;">
-            <strong>${r.姓名} (${r.所屬區隊})</strong>
+            <strong>${r.姓名} (${r.所屬中隊 || ''} ${r.班級 || ''})</strong>
             <span class="badge bg-wait">${r.表單狀態}</span>
           </div>
           <div style="font-size:14px;margin:4px 0;">${r.假別}｜${r.請假天數} 天</div>
@@ -281,12 +282,12 @@
   }
 
   async function submitBind() {
-    const [company, platoon] = document.getElementById('b-unit').value.split('|');
+    const [company, className] = document.getElementById('b-unit').value.split('|');
     const data = {
       userId: currentUserId,
       studentId: document.getElementById('b-studentId').value.trim(),
       name: document.getElementById('b-name').value.trim(),
-      company, platoon,
+      company, className,
       email: document.getElementById('b-email').value.trim()
     };
     if (!data.studentId || !data.name || !data.email) return alert("請完整填寫所有欄位");
@@ -297,9 +298,12 @@
 
   async function submitLeave() {
     const u = appData.user;
+    const leaveType = document.getElementById('a-type').value;
+    if (!leaveType) return alert("您目前無可用假別，請聯繫管理員配發");
     const data = {
-      userId: currentUserId, studentId: u.學號, name: u.姓名, platoon: u.所屬區隊,
-      leaveType: document.getElementById('a-type').value,
+      userId: currentUserId, studentId: u.學號, name: u.姓名,
+      company: u.所屬中隊, className: u.班級,
+      leaveType,
       startTime: document.getElementById('a-start').value.replace('T', ' '),
       endTime: document.getElementById('a-end').value.replace('T', ' '),
       days: document.getElementById('a-days').value,
@@ -345,7 +349,7 @@
     document.getElementById('overview-list').innerHTML = list.map(r => `
       <div class="list-item">
         <div><strong>${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</strong></div>
-        <div style="margin-top:4px;">${r.姓名}（${r.所屬區隊}）｜<span class="badge bg-ok">${r.假別}</span></div>
+        <div style="margin-top:4px;">${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）｜<span class="badge bg-ok">${r.假別}</span></div>
       </div>
     `).join('') || '<p style="color:#888;font-size:13px;">當日無核准請假人員</p>';
   }

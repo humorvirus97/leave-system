@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>特考班差勤管理系統</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root { --primary: #06c755; --bg: #f4f6f9; --card: #ffffff; --text: #222; --muted: #666; --danger: #e53935; --warn: #fb8c00; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    body { margin: 0; padding: 0 0 75px 0; background: var(--bg); color: var(--text); }
+    header { background: var(--primary); color: #fff; padding: 14px 16px; font-size: 18px; font-weight: bold; position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; }
+    header small { font-size: 12px; font-weight: normal; opacity: 0.9; }
+    .container { padding: 14px; max-width: 600px; margin: 0 auto; }
+    .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    h3 { margin: 0 0 12px 0; font-size: 16px; border-left: 4px solid var(--primary); padding-left: 8px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; background: #fff; }
+    button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 12px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid #ccc; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; width: auto; margin-top: 8px; }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+    .bg-wait { background: #fff3e0; color: #e65100; }
+    .bg-ok { background: #e8f5e9; color: #2e7d32; }
+    .bg-no { background: #ffebee; color: #c62828; }
+    .bal-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .bal-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; text-align: center; }
+    .bal-num { font-size: 22px; font-weight: bold; color: var(--primary); margin: 4px 0; }
+    .list-item { border-bottom: 1px solid #eee; padding: 10px 0; }
+    .list-item:last-child { border-bottom: none; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #ddd; display: flex; z-index: 20; }
+    .nav button { flex: 1; margin: 0; border-radius: 0; background: #fff; color: var(--muted); font-size: 12px; padding: 10px 4px; font-weight: normal; }
+    .nav button.active { color: var(--primary); font-weight: bold; border-top: 2px solid var(--primary); }
+    .hidden { display: none !important; }
+    #loading { position: fixed; inset: 0; background: rgba(255,255,255,0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 99; font-weight: bold; color: var(--primary); }
+  </style>
+</head>
+<body>
+
+<div id="loading">系統載入中，請稍候...</div>
+
+<header>
+  <span>特考班差勤系統</span>
+  <small id="userHeader"></small>
+</header>
+
+<div class="container">
+  <!-- 首次登入綁定畫面 -->
+  <div id="view-bind" class="card hidden">
+    <h3>首次使用：綁定個人資料</h3>
+    <p style="font-size:13px;color:#666;">請填寫正確資料，完成後即可開始使用請假與查詢功能。</p>
+    <label>學號 / 編號</label>
+    <input type="text" id="b-studentId" placeholder="例如：115001">
+    <label>姓名</label>
+    <input type="text" id="b-name" placeholder="請輸入真實姓名">
+    <label>所屬單位（中隊 / 區隊）</label>
+    <select id="b-unit"></select>
+    <label>電子信箱 (Email)</label>
+    <input type="email" id="b-email" placeholder="用於接收審核通知">
+    <button class="btn-primary" onclick="submitBind()">確認綁定並進入系統</button>
+  </div>
+
+  <!-- 分頁 1：我要請假 (學員) -->
+  <div id="view-apply" class="card hidden">
+    <h3>填寫請假單</h3>
+    <label>假別</label>
+    <select id="a-type"></select>
+    <label>開始時間</label>
+    <input type="datetime-local" id="a-start">
+    <label>結束時間</label>
+    <input type="datetime-local" id="a-end">
+    <label>請假天數（可填小數，如 0.5）</label>
+    <input type="number" id="a-days" step="0.5" min="0.5" value="1">
+    <label>請假事由</label>
+    <textarea id="a-reason" rows="3" placeholder="請簡述請假原因"></textarea>
+    <button class="btn-primary" onclick="submitLeave()">送出請假申請</button>
+  </div>
+
+  <!-- 分頁 2：我的餘額與紀錄 (學員) -->
+  <div id="view-balance" class="hidden">
+    <div class="card">
+      <h3>我的假別餘額</h3>
+      <div id="balance-list" class="bal-grid"></div>
+    </div>
+    <div class="card">
+      <h3>我的請假紀錄</h3>
+      <div id="my-requests-list"></div>
+    </div>
+  </div>
+
+  <!-- 分頁 3：每日請假總覽 (全體) -->
+  <div id="view-overview" class="card hidden">
+    <h3>每日請假總覽（依時間序）</h3>
+    <div class="row" style="align-items:center;margin-bottom:10px;">
+      <input type="date" id="o-date" onchange="loadOverview()">
+    </div>
+    <div id="overview-list"></div>
+  </div>
+
+  <!-- 分頁 4：主管簽核與管理 (區隊長/副中隊長/Admin) -->
+  <div id="view-review" class="hidden">
+    <div id="review-section" class="card hidden">
+      <h3>待簽核案件</h3>
+      <div id="pending-list"></div>
+    </div>
+    <div id="admin-section" class="card hidden">
+      <h3>管理員：新增假別</h3>
+      <label>新假別名稱</label>
+      <input type="text" id="ad-typeName" placeholder="例如：公傷假、婚假">
+      <label>年度預設天數</label>
+      <input type="number" id="ad-days" min="1" value="1">
+      <button class="btn-primary" onclick="submitAddType()">新增假別</button>
+    </div>
+  </div>
+</div>
+
+<!-- 底部導覽列 -->
+<nav id="bottom-nav" class="nav hidden">
+  <button id="nav-apply" onclick="switchTab('apply')">📝 請假</button>
+  <button id="nav-balance" onclick="switchTab('balance')">📊 餘額紀錄</button>
+  <button id="nav-overview" onclick="switchTab('overview')">📅 每日總覽</button>
+  <button id="nav-review" onclick="switchTab('review')">✅ 簽核管理</button>
+</nav>
+
+<script>
+  // ====== 已填入您的真實設定 ======
+  const LIFF_ID = "2013049883-pxT9N9d0";
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbzJSRQO8oSKfex128ojkZEqly0DkSZwqLVZUl5DzzaaXl-PhOr832WzecemkwbgW89P/exec";
+  // ==================================
+
+  let currentUserId = "";
+  let appData = {};
+
+  async function apiCall(payload) {
+    document.getElementById('loading').classList.remove('hidden');
+    try {
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (json.status !== 'ok') throw new Error(json.message);
+      return json.data;
+    } catch (err) {
+      alert("操作失敗：" + err.message);
+      throw err;
+    } finally {
+      document.getElementById('loading').classList.add('hidden');
+    }
+  }
+
+  async function init() {
+    try {
+      await liff.init({ liffId: LIFF_ID });
+      if (!liff.isLoggedIn()) {
+        liff.login();
+        return;
+      }
+      const profile = await liff.getProfile();
+      currentUserId = profile.userId;
+
+      appData = await apiCall({ action: 'getInitData', userId: currentUserId });
+
+      if (!appData.isBound) {
+        const unitSel = document.getElementById('b-unit');
+        unitSel.innerHTML = appData.units.map(u =>
+          `<option value="${u.所屬中隊}\vert{}${u.所屬區隊}">${u.所屬中隊} - ${u.所屬區隊}</option>`
+        ).join('');
+        document.getElementById('view-bind').classList.remove('hidden');
+        return;
+      }
+
+      setupUI();
+    } catch (e) {
+      document.getElementById('loading').innerText = "初始化失敗：" + e.message;
+    }
+  }
+
+  function setupUI() {
+    const u = appData.user;
+    document.getElementById('userHeader').innerText = `${u.姓名} (${u.角色})`;
+    document.getElementById('bottom-nav').classList.remove('hidden');
+
+    const isStudent = (u.角色 === 'Student');
+    const isReviewer = (u.角色 === 'L1' || u.角色 === 'L2' || u.角色 === 'Admin');
+
+    if (!isStudent) {
+      document.getElementById('nav-apply').classList.add('hidden');
+      document.getElementById('nav-balance').classList.add('hidden');
+    }
+    if (!isReviewer) {
+      document.getElementById('nav-review').classList.add('hidden');
+    }
+
+    document.getElementById('a-type').innerHTML = appData.leaveTypes.map(t =>
+      `<option value="${t.假別名稱}">${t.假別名稱}</option>`
+    ).join('');
+
+    document.getElementById('balance-list').innerHTML = appData.balances.map(b => `
+      <div class="bal-box">
+        <div style="font-size:13px;font-weight:bold;">${b.假別名稱}</div>
+        <div class="bal-num">${b.剩餘天數} <span style="font-size:12px;color:#666;">天</span></div>
+        <div style="font-size:11px;color:#888;">總額 ${b.總額度} / 已請 ${b.已請天數}</div>
+      </div>
+    `).join('') || '<p style="color:#888;font-size:13px;">尚無額度資料</p>';
+
+    document.getElementById('my-requests-list').innerHTML = appData.myRequests.map(r => {
+      const badgeClass = r.表單狀態 === '已核准' ? 'bg-ok' : (r.表單狀態 === '已退回' || r.表單狀態 === '已撤銷' ? 'bg-no' : 'bg-wait');
+      const revokeBtn = r.表單狀態 === '已核准'
+        ? `<button class="btn-danger btn-sm" onclick="revokeLeave('${r.表單編號}')">申請撤銷</button>` : '';
+      return `
+        <div class="list-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${r.假別} (${r.請假天數}天)</strong>
+            <span class="badge ${badgeClass}">${r.表單狀態}</span>
+          </div>
+          <div style="font-size:13px;color:#555;margin-top:4px;">${formatDT(r.開始時間)} ~ ${formatDT(r.結束時間)}</div>
+          <div style="font-size:12px;color:#888;">事由：${r.事由} ${r.退回原因 ? '｜備註：' + r.退回原因 : ''}</div>
+          ${revokeBtn}
+        </div>`;
+    }).join('') || '<p style="color:#888;font-size:13px;">尚無請假紀錄</p>';
+
+    if (u.角色 === 'L1' || u.角色 === 'L2') {
+      document.getElementById('review-section').classList.remove('hidden');
+      document.getElementById('pending-list').innerHTML = appData.pendingReviews.map(r => `
+        <div class="list-item">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>${r.姓名} (${r.所屬區隊})</strong>
+            <span class="badge bg-wait">${r.表單狀態}</span>
+          </div>
+          <div style="font-size:14px;margin:4px 0;">${r.假別}｜${r.請假天數} 天</div>
+          <div style="font-size:13px;color:#555;">${formatDT(r.開始時間)} ~ ${formatDT(r.結束時間)}</div>
+          <div style="font-size:12px;color:#777;">事由：${r.事由} ${r.退回原因 ? '｜' + r.退回原因 : ''}</div>
+          <div class="row">
+            <button class="btn-primary btn-sm" onclick="review('${r.表單編號}', 'approve')">核准</button>
+            <button class="btn-danger btn-sm" onclick="review('${r.表單編號}', 'reject')">退回</button>
+          </div>
+        </div>
+      `).join('') || '<p style="color:#888;font-size:13px;">目前無待簽核案件</p>';
+    }
+
+    if (u.角色 === 'Admin') {
+      document.getElementById('admin-section').classList.remove('hidden');
+    }
+
+    document.getElementById('o-date').value = new Date().toISOString().split('T')[0];
+
+    const urlTab = new URLSearchParams(window.location.search).get('tab');
+    const defaultTab = urlTab || (isStudent ? 'apply' : 'review');
+    switchTab(defaultTab);
+  }
+
+  function switchTab(tab) {
+    ['apply', 'balance', 'overview', 'review'].forEach(t => {
+      document.getElementById('view-' + t).classList.add('hidden');
+      document.getElementById('nav-' + t).classList.remove('active');
+    });
+    const targetView = document.getElementById('view-' + tab);
+    if (targetView) {
+      targetView.classList.remove('hidden');
+      document.getElementById('nav-' + tab).classList.add('active');
+    }
+    if (tab === 'overview') loadOverview();
+  }
+
+  async function submitBind() {
+    const [company, platoon] = document.getElementById('b-unit').value.split('|');
+    const data = {
+      userId: currentUserId,
+      studentId: document.getElementById('b-studentId').value.trim(),
+      name: document.getElementById('b-name').value.trim(),
+      company, platoon,
+      email: document.getElementById('b-email').value.trim()
+    };
+    if (!data.studentId || !data.name || !data.email) return alert("請完整填寫所有欄位");
+    await apiCall({ action: 'bindUser', data });
+    alert("綁定成功！");
+    location.reload();
+  }
+
+  async function submitLeave() {
+    const u = appData.user;
+    const data = {
+      userId: currentUserId, studentId: u.學號, name: u.姓名, platoon: u.所屬區隊,
+      leaveType: document.getElementById('a-type').value,
+      startTime: document.getElementById('a-start').value.replace('T', ' '),
+      endTime: document.getElementById('a-end').value.replace('T', ' '),
+      days: document.getElementById('a-days').value,
+      reason: document.getElementById('a-reason').value.trim()
+    };
+    if (!data.startTime || !data.endTime || !data.reason) return alert("請完整填寫時間與事由");
+    await apiCall({ action: 'submitLeave', data });
+    alert("請假單已送出，等待區隊長審核！");
+    location.reload();
+  }
+
+  async function revokeLeave(requestId) {
+    const reason = prompt("請輸入撤銷假單的原因：");
+    if (!reason) return;
+    await apiCall({ action: 'requestRevoke', requestId, reason });
+    alert("已送出撤銷申請，等待區隊長審核！");
+    location.reload();
+  }
+
+  async function review(requestId, decision) {
+    let comment = "";
+    if (decision === 'reject') {
+      comment = prompt("請輸入退回原因：");
+      if (comment === null) return;
+    }
+    await apiCall({ action: 'reviewLeave', requestId, reviewerRole: appData.user.角色, decision, comment });
+    alert("審核完成！");
+    location.reload();
+  }
+
+  async function submitAddType() {
+    const typeName = document.getElementById('ad-typeName').value.trim();
+    const defaultDays = document.getElementById('ad-days').value;
+    if (!typeName) return alert("請輸入假別名稱");
+    await apiCall({ action: 'addLeaveType', typeName, defaultDays });
+    alert("已成功新增假別！");
+    location.reload();
+  }
+
+  async function loadOverview() {
+    const dateStr = document.getElementById('o-date').value;
+    const list = await apiCall({ action: 'getDailyOverview', dateStr });
+    document.getElementById('overview-list').innerHTML = list.map(r => `
+      <div class="list-item">
+        <div><strong>${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</strong></div>
+        <div style="margin-top:4px;">${r.姓名}（${r.所屬區隊}）｜<span class="badge bg

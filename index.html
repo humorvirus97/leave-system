@@ -16,6 +16,8 @@
     h3 { margin: 0 0 12px 0; font-size: 16px; border-left: 4px solid var(--primary); padding-left: 8px; }
     label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
     input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; background: #fff; }
+    input[type="checkbox"] { width: auto; margin-right: 6px; transform: scale(1.1); }
+    .check-row { display: flex; align-items: center; margin-top: 10px; font-size: 14px; color: var(--text); }
     button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 12px; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-danger { background: var(--danger); color: #fff; }
@@ -87,14 +89,14 @@
   <!-- 分頁 1：我要請假 (學員) -->
   <div id="view-apply" class="card hidden">
     <h3>填寫請假單</h3>
-    <label>假別（僅顯示您擁有的假別額度）</label>
+    <label>假別（僅顯示您可申請的假別）</label>
     <select id="a-type"></select>
     <label>開始時間</label>
     <input type="datetime-local" id="a-start">
     <label>結束時間</label>
     <input type="datetime-local" id="a-end">
-    <label>請假天數（可填小數，如 0.5）</label>
-    <input type="number" id="a-days" step="0.5" min="0.5" value="1">
+    <label>請假時數（單位：小時，如半天填 4、全日填 8）</label>
+    <input type="number" id="a-hours" step="0.5" min="0.5" value="1">
     <label>請假事由</label>
     <textarea id="a-reason" rows="3" placeholder="請簡述請假原因"></textarea>
     <button class="btn-primary" onclick="submitLeave()">送出請假申請</button>
@@ -103,7 +105,7 @@
   <!-- 分頁 2：我的餘額與紀錄 (學員) -->
   <div id="view-balance" class="hidden">
     <div class="card">
-      <h3>我的假別餘額</h3>
+      <h3>我的假別餘額 / 累計時數</h3>
       <div id="balance-list" class="bal-grid"></div>
     </div>
     <div class="card">
@@ -130,9 +132,17 @@
     <div id="admin-section" class="card hidden">
       <h3>管理員：新增假別</h3>
       <label>新假別名稱</label>
-      <input type="text" id="ad-typeName" placeholder="例如：公傷假、婚假">
-      <label>年度預設天數</label>
-      <input type="number" id="ad-days" min="1" value="1">
+      <input type="text" id="ad-typeName" placeholder="例如：公假、公傷假、生理假">
+      <div class="check-row">
+        <input type="checkbox" id="ad-unlimited" onchange="toggleUnlimited()">
+        <label for="ad-unlimited" style="margin:0;color:#222;">無上限假別（不設預設時數）</label>
+      </div>
+      <label>年度預設時數（小時）</label>
+      <input type="number" id="ad-hours" min="1" value="8">
+      <div class="check-row">
+        <input type="checkbox" id="ad-autoAssign" checked>
+        <label for="ad-autoAssign" style="margin:0;color:#222;">全員預設開放（特殊身分假別請取消勾選）</label>
+      </div>
       <button class="btn-primary" onclick="submitAddType()">新增假別</button>
     </div>
   </div>
@@ -157,6 +167,13 @@
 
   function setStatus(msg) {
     document.getElementById('loading').innerText = msg;
+  }
+
+  function toggleUnlimited() {
+    const isUnl = document.getElementById('ad-unlimited').checked;
+    const hrInput = document.getElementById('ad-hours');
+    hrInput.disabled = isUnl;
+    hrInput.value = isUnl ? '' : '8';
   }
 
   async function apiCall(payload) {
@@ -225,18 +242,23 @@
       document.getElementById('nav-review').classList.add('hidden');
     }
 
-    // 僅顯示該學員在 Leave_Balances 中擁有的假別
-    document.getElementById('a-type').innerHTML = appData.balances.map(b =>
-      `<option value="${b.假別名稱}">${b.假別名稱}（剩餘 ${b.剩餘天數} 天）</option>`
-    ).join('') || '<option value="">尚無可用假別</option>';
+    // 渲染可請假別（含個人額度假別 + 全員無上限假別）
+    const avail = appData.availableLeaveTypes || [];
+    document.getElementById('a-type').innerHTML = avail.map(t => {
+      const label = t.isUnlimited ? `${t.name}（無上限）` : `${t.name}（剩餘 ${t.remain} 小時）`;
+      return `<option value="${t.name}">${label}</option>`;
+    }).join('') || '<option value="">尚無可用假別</option>';
 
-    document.getElementById('balance-list').innerHTML = appData.balances.map(b => `
-      <div class="bal-box">
-        <div style="font-size:13px;font-weight:bold;">${b.假別名稱}</div>
-        <div class="bal-num">${b.剩餘天數} <span style="font-size:12px;color:#666;">天</span></div>
-        <div style="font-size:11px;color:#888;">總額 ${b.總額度} / 已請 ${b.已請天數}</div>
-      </div>
-    `).join('') || '<p style="color:#888;font-size:13px;">尚無額度資料</p>';
+    // 渲染餘額卡片（支援「不限」顯示累計時數）
+    document.getElementById('balance-list').innerHTML = appData.balances.map(b => {
+      const isUnl = (String(b.總額度).trim() === '不限' || String(b.總額度).trim() === '');
+      return `
+        <div class="bal-box">
+          <div style="font-size:13px;font-weight:bold;">${b.假別名稱}</div>
+          <div class="bal-num">${isUnl ? '不限' : b.剩餘時數 + ' <span style="font-size:12px;color:#666;">小時</span>'}</div>
+          <div style="font-size:11px;color:#888;">${isUnl ? '累計已請 ' + b.已請時數 + ' 小時' : '總額 ' + b.總額度 + ' / 已請 ' + b.已請時數 + ' 小時'}</div>
+        </div>`;
+    }).join('') || '<p style="color:#888;font-size:13px;">尚無額度或請假累計資料</p>';
 
     document.getElementById('my-requests-list').innerHTML = appData.myRequests.map(r => {
       const badgeClass = r.表單狀態 === '已核准' ? 'bg-ok' : (r.表單狀態 === '已退回' || r.表單狀態 === '已撤銷' ? 'bg-no' : 'bg-wait');
@@ -245,7 +267,7 @@
       return `
         <div class="list-item">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>${r.假別} (${r.請假天數}天)</strong>
+            <strong>${r.假別} (${r.請假時數} 小時)</strong>
             <span class="badge ${badgeClass}">${r.表單狀態}</span>
           </div>
           <div style="font-size:13px;color:#555;margin-top:4px;">${formatDT(r.開始時間)} ~ ${formatDT(r.結束時間)}</div>
@@ -262,7 +284,7 @@
             <strong>${r.姓名} (${r.所屬中隊 || ''} ${r.班級 || ''})</strong>
             <span class="badge bg-wait">${r.表單狀態}</span>
           </div>
-          <div style="font-size:14px;margin:4px 0;">${r.假別}｜${r.請假天數} 天</div>
+          <div style="font-size:14px;margin:4px 0;">${r.假別}｜${r.請假時數} 小時</div>
           <div style="font-size:13px;color:#555;">${formatDT(r.開始時間)} ~ ${formatDT(r.結束時間)}</div>
           <div style="font-size:12px;color:#777;">事由：${r.事由} ${r.退回原因 ? '｜' + r.退回原因 : ''}</div>
           <div class="row">
@@ -317,14 +339,17 @@
   async function submitLeave() {
     const u = appData.user;
     const leaveType = document.getElementById('a-type').value;
+    const hours = document.getElementById('a-hours').value;
     if (!leaveType) return alert("您目前無可用假別，請聯繫管理員配發");
+    if (!hours || Number(hours) <= 0) return alert("請填寫正確的請假時數");
+
     const data = {
       userId: currentUserId, studentId: u.學號, name: u.姓名,
       company: u.所屬中隊, className: u.班級,
       leaveType,
       startTime: document.getElementById('a-start').value.replace('T', ' '),
       endTime: document.getElementById('a-end').value.replace('T', ' '),
-      days: document.getElementById('a-days').value,
+      hours,
       reason: document.getElementById('a-reason').value.trim()
     };
     if (!data.startTime || !data.endTime || !data.reason) return alert("請完整填寫時間與事由");
@@ -354,9 +379,12 @@
 
   async function submitAddType() {
     const typeName = document.getElementById('ad-typeName').value.trim();
-    const defaultDays = document.getElementById('ad-days').value;
+    const isUnl = document.getElementById('ad-unlimited').checked;
+    const defaultHours = isUnl ? '不限' : document.getElementById('ad-hours').value;
+    const autoAssign = document.getElementById('ad-autoAssign').checked;
     if (!typeName) return alert("請輸入假別名稱");
-    await apiCall({ action: 'addLeaveType', typeName, defaultDays });
+    if (!isUnl && (!defaultHours || Number(defaultHours) <= 0)) return alert("請輸入年度預設時數");
+    await apiCall({ action: 'addLeaveType', typeName, defaultHours, autoAssign });
     alert("已成功新增假別！");
     location.reload();
   }
@@ -366,7 +394,7 @@
     const list = await apiCall({ action: 'getDailyOverview', dateStr });
     document.getElementById('overview-list').innerHTML = list.map(r => `
       <div class="list-item">
-        <div><strong>${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</strong></div>
+        <div><strong>${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</strong>（${r.請假時數} 小時）</div>
         <div style="margin-top:4px;">${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）｜<span class="badge bg-ok">${r.假別}</span></div>
       </div>
     `).join('') || '<p style="color:#888;font-size:13px;">當日無核准請假人員</p>';

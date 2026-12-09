@@ -56,19 +56,32 @@
   <!-- 首次登入名冊核對綁定畫面 -->
   <div id="view-bind" class="card hidden">
     <h3>首次使用：身分核對綁定</h3>
-    <p style="font-size:13px;color:#666;">請輸入與名冊相符的個人資料以完成啟用。</p>
+    <p style="font-size:13px;color:#666;">請先選擇身分，並輸入與名冊相符的個人資料。</p>
+
+    <label>身分選擇</label>
+    <select id="b-identity" onchange="toggleIdentity()">
+      <option value="student">學員</option>
+      <option value="staff">幹部（區隊長 / 副中隊長 / 管理員）</option>
+    </select>
+
     <label>所屬中隊</label>
     <select id="b-company">
       <option value="" disabled selected>請選擇所屬中隊</option>
       <option value="第一中隊">第一中隊</option>
       <option value="第二中隊">第二中隊</option>
     </select>
-    <label>學號（學員必填，幹部請留空）</label>
-    <input type="text" id="b-studentId" placeholder="學員填學號（如 115001），幹部免填">
+
+    <div id="b-stu-group">
+      <label>學號（3 碼數字）</label>
+      <input type="text" id="b-studentId" maxlength="3" inputmode="numeric" placeholder="例如：001">
+    </div>
+
     <label>姓名</label>
     <input type="text" id="b-name" placeholder="請輸入真實姓名">
+
     <label>認證碼（身分證第 1 碼英文＋後 4 碼數字）</label>
     <input type="text" id="b-authCode" maxlength="5" placeholder="例如：A1234" style="text-transform:uppercase;">
+
     <button class="btn-primary" onclick="submitBind()">核對身分並進入系統</button>
   </div>
 
@@ -205,6 +218,26 @@
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
+  }
+
+  function toggleIdentity() {
+    const isStaff = document.getElementById('b-identity').value === 'staff';
+    document.getElementById('b-stu-group').classList.toggle('hidden', isStaff);
+    if (isStaff) document.getElementById('b-studentId').value = '';
+
+    const compSel = document.getElementById('b-company');
+    if (isStaff) {
+      compSel.innerHTML = `
+        <option value="" disabled selected>請選擇所屬中隊</option>
+        <option value="第一中隊">第一中隊</option>
+        <option value="第二中隊">第二中隊</option>
+        <option value="不分中隊">不分中隊（管理員）</option>`;
+    } else {
+      compSel.innerHTML = `
+        <option value="" disabled selected>請選擇所屬中隊</option>
+        <option value="第一中隊">第一中隊</option>
+        <option value="第二中隊">第二中隊</option>`;
+    }
   }
 
   function toggleUnlimited() {
@@ -370,13 +403,17 @@
   }
 
   async function submitBind() {
+    const identity = document.getElementById('b-identity').value;
     const company = document.getElementById('b-company').value;
-    const studentId = document.getElementById('b-studentId').value.trim();
+    const studentId = identity === 'staff' ? '' : document.getElementById('b-studentId').value.trim();
     const name = document.getElementById('b-name').value.trim();
     const authCode = document.getElementById('b-authCode').value.trim().toUpperCase();
 
     if (!company || !name || !authCode) {
-      return alert("請完整填寫中隊、姓名與認證碼（學員請一併填寫學號）");
+      return alert("請完整填寫所屬中隊、姓名與認證碼");
+    }
+    if (identity === 'student' && !/^\d{3}$/.test(studentId)) {
+      return alert("學員學號請輸入 3 碼數字（例如 001）");
     }
     if (!/^[A-Z]\d{4}$/.test(authCode)) {
       return alert("認證碼格式不正確，請輸入身分證第 1 碼英文＋後 4 碼數字（例如 A1234）");
@@ -384,7 +421,7 @@
 
     await apiCall({
       action: 'bindUser',
-      data: { userId: currentUserId, company, studentId, name, authCode }
+      data: { userId: currentUserId, identity, company, studentId, name, authCode }
     });
     alert("身分核對通過，綁定成功！");
     location.reload();

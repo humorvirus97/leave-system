@@ -63,8 +63,8 @@
       <option value="第一中隊">第一中隊</option>
       <option value="第二中隊">第二中隊</option>
     </select>
-    <label>學號 / 編號</label>
-    <input type="text" id="b-studentId" placeholder="例如：115001">
+    <label>學號（學員必填，幹部請留空）</label>
+    <input type="text" id="b-studentId" placeholder="學員填學號（如 115001），幹部免填">
     <label>姓名</label>
     <input type="text" id="b-name" placeholder="請輸入真實姓名">
     <label>認證碼（身分證第 1 碼英文＋後 4 碼數字）</label>
@@ -375,8 +375,8 @@
     const name = document.getElementById('b-name').value.trim();
     const authCode = document.getElementById('b-authCode').value.trim().toUpperCase();
 
-    if (!company || !studentId || !name || !authCode) {
-      return alert("請完整填寫中隊、學號、姓名與認證碼");
+    if (!company || !name || !authCode) {
+      return alert("請完整填寫中隊、姓名與認證碼（學員請一併填寫學號）");
     }
     if (!/^[A-Z]\d{4}$/.test(authCode)) {
       return alert("認證碼格式不正確，請輸入身分證第 1 碼英文＋後 4 碼數字（例如 A1234）");

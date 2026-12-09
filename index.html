@@ -91,11 +91,12 @@
     <label>假別（僅顯示您可申請的假別）</label>
     <select id="a-type"></select>
     <label>開始時間</label>
-    <input type="datetime-local" id="a-start">
+    <input type="datetime-local" id="a-start" onchange="calcLeaveHours()" oninput="calcLeaveHours()">
     <label>結束時間</label>
-    <input type="datetime-local" id="a-end">
-    <label>請假時數（單位：小時，如半天填 4、全日填 8）</label>
-    <input type="number" id="a-hours" step="0.5" min="0.5" value="1">
+    <input type="datetime-local" id="a-end" onchange="calcLeaveHours()" oninput="calcLeaveHours()">
+    <label>請假時數（系統自動計算，未滿 1 小時以 1 小時計）</label>
+    <input type="number" id="a-hours" readonly placeholder="選取起訖時間後自動顯示" style="background:#f1f5f9;color:#333;font-weight:bold;">
+    <div id="a-hours-hint" style="font-size:12px;color:#666;margin-top:4px;"></div>
     <label>請假事由</label>
     <textarea id="a-reason" rows="3" placeholder="請簡述請假原因"></textarea>
     <button class="btn-primary" onclick="submitLeave()">送出請假申請</button>
@@ -245,6 +246,49 @@
     const hrInput = document.getElementById('ad-hours');
     hrInput.disabled = isUnl;
     hrInput.value = isUnl ? '' : '8';
+  }
+
+  function parseLocalDT(val) {
+    const m = String(val || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  }
+
+  function calcLeaveHours() {
+    const startVal = document.getElementById('a-start').value;
+    const endVal = document.getElementById('a-end').value;
+    const hoursEl = document.getElementById('a-hours');
+    const hintEl = document.getElementById('a-hours-hint');
+
+    if (!startVal || !endVal) {
+      hoursEl.value = '';
+      hintEl.innerText = '';
+      return 0;
+    }
+
+    const start = parseLocalDT(startVal);
+    const end = parseLocalDT(endVal);
+    if (!start || !end) {
+      hoursEl.value = '';
+      hintEl.innerText = '';
+      return 0;
+    }
+
+    const diffMin = Math.round((end.getTime() - start.getTime()) / 60000);
+    if (diffMin <= 0) {
+      hoursEl.value = '';
+      hintEl.style.color = '#e53935';
+      hintEl.innerText = '結束時間必須晚於開始時間';
+      return 0;
+    }
+
+    const hours = Math.ceil(diffMin / 60);
+    const rawH = Math.floor(diffMin / 60);
+    const rawM = diffMin % 60;
+    hoursEl.value = hours;
+    hintEl.style.color = '#2e7d32';
+    hintEl.innerText = `實際經過 ${rawH} 小時 ${rawM} 分鐘 → 系統計為 ${hours} 小時`;
+    return hours;
   }
 
   async function apiCall(payload) {
@@ -430,15 +474,15 @@
   async function submitLeave() {
     const u = appData.user;
     const leaveType = document.getElementById('a-type').value;
-    const hours = document.getElementById('a-hours').value;
     const startVal = document.getElementById('a-start').value;
     const endVal = document.getElementById('a-end').value;
     const reason = document.getElementById('a-reason').value.trim();
 
     if (!leaveType) return alert("您目前無可用假別，請聯繫管理員配發");
     if (!startVal || !endVal || !reason) return alert("請完整填寫時間與事由");
-    if (endVal <= startVal) return alert("結束時間必須晚於開始時間");
-    if (!hours || Number(hours) <= 0) return alert("請填寫正確的請假時數");
+
+    const hours = calcLeaveHours();
+    if (!hours || hours <= 0) return alert("結束時間必須晚於開始時間");
 
     const data = {
       userId: currentUserId, studentId: u.學號, name: u.姓名,
@@ -449,7 +493,7 @@
       hours, reason
     };
     await apiCall({ action: 'submitLeave', data });
-    alert("請假單已送出，等待區隊長審核！");
+    alert(`請假單已送出（共計 ${hours} 小時），等待區隊長審核！`);
     location.reload();
   }
 

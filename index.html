@@ -29,11 +29,13 @@
     .bg-wait { background: #fff3e0; color: #e65100; }
     .bg-ok { background: #e8f5e9; color: #2e7d32; }
     .bg-no { background: #ffebee; color: #c62828; }
+    .bg-type { background: #e3f2fd; color: #1565c0; }
     .bal-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .bal-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; text-align: center; }
     .bal-num { font-size: 22px; font-weight: bold; color: var(--primary); margin: 4px 0; }
     .list-item { border-bottom: 1px solid #eee; padding: 10px 0; }
     .list-item:last-child { border-bottom: none; }
+    .meta-bar { font-size: 13px; color: #555; background: #f8fafc; padding: 8px 10px; border-radius: 8px; margin: 10px 0; }
     .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #ddd; display: flex; z-index: 20; }
     .nav button { flex: 1; margin: 0; border-radius: 0; background: #fff; color: var(--muted); font-size: 12px; padding: 10px 4px; font-weight: normal; }
     .nav button.active { color: var(--primary); font-weight: bold; border-top: 2px solid var(--primary); }
@@ -51,39 +53,23 @@
 </header>
 
 <div class="container">
-  <!-- 首次登入綁定畫面 -->
+  <!-- 首次登入名冊核對綁定畫面 -->
   <div id="view-bind" class="card hidden">
-    <h3>首次使用：綁定個人資料</h3>
-    <p style="font-size:13px;color:#666;">請填寫正確資料，完成後即可開始使用請假與查詢功能。</p>
-    <label>學號 / 編號</label>
-    <input type="text" id="b-studentId" placeholder="例如：115001">
-    <label>姓名</label>
-    <input type="text" id="b-name" placeholder="請輸入真實姓名">
+    <h3>首次使用：身分核對綁定</h3>
+    <p style="font-size:13px;color:#666;">請輸入與名冊相符的個人資料以完成啟用。</p>
     <label>所屬中隊</label>
     <select id="b-company">
       <option value="" disabled selected>請選擇所屬中隊</option>
       <option value="第一中隊">第一中隊</option>
       <option value="第二中隊">第二中隊</option>
     </select>
-    <label>班級</label>
-    <select id="b-class">
-      <option value="" disabled selected>請選擇班級</option>
-      <option value="13教授班">13教授班</option>
-      <option value="14教授班">14教授班</option>
-      <option value="15教授班">15教授班</option>
-      <option value="16教授班">16教授班</option>
-      <option value="17教授班">17教授班</option>
-      <option value="18教授班">18教授班</option>
-      <option value="19教授班">19教授班</option>
-      <option value="20教授班">20教授班</option>
-      <option value="21教授班">21教授班</option>
-      <option value="22教授班">22教授班</option>
-      <option value="23教授班">23教授班</option>
-      <option value="24教授班">24教授班</option>
-    </select>
-    <label>電子信箱 (Email)</label>
-    <input type="email" id="b-email" placeholder="用於接收審核通知">
-    <button class="btn-primary" onclick="submitBind()">確認綁定並進入系統</button>
+    <label>學號 / 編號</label>
+    <input type="text" id="b-studentId" placeholder="例如：115001">
+    <label>姓名</label>
+    <input type="text" id="b-name" placeholder="請輸入真實姓名">
+    <label>認證碼（身分證第 1 碼英文＋後 4 碼數字）</label>
+    <input type="text" id="b-authCode" maxlength="5" placeholder="例如：A1234" style="text-transform:uppercase;">
+    <button class="btn-primary" onclick="submitBind()">核對身分並進入系統</button>
   </div>
 
   <!-- 分頁 1：我要請假 (學員) -->
@@ -123,12 +109,59 @@
     <div id="overview-list"></div>
   </div>
 
-  <!-- 分頁 4：主管簽核與管理 (區隊長/副中隊長/Admin) -->
+  <!-- 分頁 4：主管簽核、區間查閱與管理 (L1 / L2 / Admin) -->
   <div id="view-review" class="hidden">
     <div id="review-section" class="card hidden">
-      <h3>待簽核案件</h3>
+      <h3 id="review-title">待簽核案件</h3>
       <div id="pending-list"></div>
     </div>
+
+    <div id="range-query-section" class="card hidden">
+      <h3 id="range-title">中隊請假區間查詢</h3>
+      <div class="row">
+        <div>
+          <label>起始日期</label>
+          <input type="date" id="q-start">
+        </div>
+        <div>
+          <label>結束日期</label>
+          <input type="date" id="q-end">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>表單狀態</label>
+          <select id="q-status">
+            <option value="ALL">全部狀態</option>
+            <option value="APPROVED" selected>僅已核准</option>
+            <option value="PENDING">審核中</option>
+            <option value="CLOSED_NO">已退回 / 已撤銷</option>
+          </select>
+        </div>
+        <div>
+          <label>班級篩選</label>
+          <select id="q-class">
+            <option value="ALL">全部班級</option>
+            <option value="13教授班">13教授班</option>
+            <option value="14教授班">14教授班</option>
+            <option value="15教授班">15教授班</option>
+            <option value="16教授班">16教授班</option>
+            <option value="17教授班">17教授班</option>
+            <option value="18教授班">18教授班</option>
+            <option value="19教授班">19教授班</option>
+            <option value="20教授班">20教授班</option>
+            <option value="21教授班">21教授班</option>
+            <option value="22教授班">22教授班</option>
+            <option value="23教授班">23教授班</option>
+            <option value="24教授班">24教授班</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="loadRangeQuery()">查詢請假人員</button>
+      <div id="range-summary" class="meta-bar hidden"></div>
+      <div id="range-list"></div>
+    </div>
+
     <div id="admin-section" class="card hidden">
       <h3>管理員：新增假別</h3>
       <label>新假別名稱</label>
@@ -153,7 +186,7 @@
   <button id="nav-apply" onclick="switchTab('apply')">📝 請假</button>
   <button id="nav-balance" onclick="switchTab('balance')">📊 餘額紀錄</button>
   <button id="nav-overview" onclick="switchTab('overview')">📅 每日總覽</button>
-  <button id="nav-review" onclick="switchTab('review')">✅ 簽核管理</button>
+  <button id="nav-review" onclick="switchTab('review')">✅ 簽核查詢</button>
 </nav>
 
 <script>
@@ -165,8 +198,13 @@
   let currentUserId = "";
   let appData = {};
 
-  function setStatus(msg) {
-    document.getElementById('loading').innerText = msg;
+  function getLocalDateStr(offsetDays = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
   }
 
   function toggleUnlimited() {
@@ -177,7 +215,9 @@
   }
 
   async function apiCall(payload) {
-    document.getElementById('loading').classList.remove('hidden');
+    const loadingEl = document.getElementById('loading');
+    loadingEl.innerText = "系統載入中，請稍候...";
+    loadingEl.classList.remove('hidden');
     try {
       const res = await fetch(GAS_URL, {
         method: 'POST',
@@ -191,27 +231,21 @@
       alert("操作失敗：" + err.message);
       throw err;
     } finally {
-      document.getElementById('loading').classList.add('hidden');
+      loadingEl.classList.add('hidden');
     }
   }
 
   async function init() {
     try {
-      setStatus("步驟 1/4：初始化 LIFF...");
       await liff.init({ liffId: LIFF_ID });
-
-      setStatus("步驟 2/4：檢查 LINE 登入狀態...");
       if (!liff.isLoggedIn()) {
-        setStatus("未登入，正在跳轉 LINE 登入...");
         liff.login();
         return;
       }
 
-      setStatus("步驟 3/4：取得 LINE 個人資料...");
       const profile = await liff.getProfile();
       currentUserId = profile.userId;
 
-      setStatus("步驟 4/4：連線至 GAS 後端...");
       appData = await apiCall({ action: 'getInitData', userId: currentUserId });
 
       if (!appData.isBound) {
@@ -221,14 +255,15 @@
 
       setupUI();
     } catch (e) {
-      document.getElementById('loading').classList.remove('hidden');
-      setStatus("❌ 發生錯誤：" + (e.message || JSON.stringify(e)));
+      const loadingEl = document.getElementById('loading');
+      loadingEl.classList.remove('hidden');
+      loadingEl.innerText = "系統載入失敗：" + (e.message || "請關閉視窗後重試");
     }
   }
 
   function setupUI() {
     const u = appData.user;
-    document.getElementById('userHeader').innerText = `${u.姓名} (${u.角色})`;
+    document.getElementById('userHeader').innerText = `${u.姓名} (${u.所屬中隊 || ''} ${u.角色})`;
     document.getElementById('bottom-nav').classList.remove('hidden');
 
     const isStudent = (u.角色 === 'Student');
@@ -242,14 +277,14 @@
       document.getElementById('nav-review').classList.add('hidden');
     }
 
-    // 渲染可請假別（含個人額度假別 + 全員無上限假別）
+    // 渲染可請假別
     const avail = appData.availableLeaveTypes || [];
     document.getElementById('a-type').innerHTML = avail.map(t => {
       const label = t.isUnlimited ? `${t.name}（無上限）` : `${t.name}（剩餘 ${t.remain} 小時）`;
       return `<option value="${t.name}">${label}</option>`;
     }).join('') || '<option value="">尚無可用假別</option>';
 
-    // 渲染餘額卡片（支援「不限」顯示累計時數）
+    // 渲染餘額卡片
     document.getElementById('balance-list').innerHTML = appData.balances.map(b => {
       const isUnl = (String(b.總額度).trim() === '不限' || String(b.總額度).trim() === '');
       return `
@@ -260,8 +295,9 @@
         </div>`;
     }).join('') || '<p style="color:#888;font-size:13px;">尚無額度或請假累計資料</p>';
 
+    // 渲染個人請假紀錄
     document.getElementById('my-requests-list').innerHTML = appData.myRequests.map(r => {
-      const badgeClass = r.表單狀態 === '已核准' ? 'bg-ok' : (r.表單狀態 === '已退回' || r.表單狀態 === '已撤銷' ? 'bg-no' : 'bg-wait');
+      const badgeClass = getStatusBadgeClass(r.表單狀態);
       const revokeBtn = r.表單狀態 === '已核准'
         ? `<button class="btn-danger btn-sm" onclick="revokeLeave('${r.表單編號}')">申請撤銷</button>` : '';
       return `
@@ -276,12 +312,14 @@
         </div>`;
     }).join('') || '<p style="color:#888;font-size:13px;">尚無請假紀錄</p>';
 
+    // 主管待簽核與區間查閱區塊
     if (u.角色 === 'L1' || u.角色 === 'L2') {
       document.getElementById('review-section').classList.remove('hidden');
+      document.getElementById('review-title').innerText = `待簽核案件（${u.所屬中隊}）`;
       document.getElementById('pending-list').innerHTML = appData.pendingReviews.map(r => `
         <div class="list-item">
-          <div style="display:flex;justify-content:space-between;">
-            <strong>${r.姓名} (${r.所屬中隊 || ''} ${r.班級 || ''})</strong>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${r.姓名}（${r.班級 || ''}）</strong>
             <span class="badge bg-wait">${r.表單狀態}</span>
           </div>
           <div style="font-size:14px;margin:4px 0;">${r.假別}｜${r.請假時數} 小時</div>
@@ -295,13 +333,25 @@
       `).join('') || '<p style="color:#888;font-size:13px;">目前無待簽核案件</p>';
     }
 
+    if (isReviewer) {
+      document.getElementById('range-query-section').classList.remove('hidden');
+      document.getElementById('range-title').innerText = u.角色 === 'Admin'
+        ? '請假區間查詢（全部中隊）'
+        : `${u.所屬中隊} 請假區間查詢`;
+      document.getElementById('q-start').value = getLocalDateStr(0);
+      document.getElementById('q-end').value = getLocalDateStr(6);
+    }
+
     if (u.角色 === 'Admin') {
       document.getElementById('admin-section').classList.remove('hidden');
     }
 
-    document.getElementById('o-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('o-date').value = getLocalDateStr(0);
 
-    const urlTab = new URLSearchParams(window.location.search).get('tab');
+    // 依角色校正預設與圖文選單導入分頁
+    let urlTab = new URLSearchParams(window.location.search).get('tab');
+    if (!isStudent && (urlTab === 'apply' || urlTab === 'balance')) urlTab = 'review';
+    if (isStudent && urlTab === 'review') urlTab = 'apply';
     const defaultTab = urlTab || (isStudent ? 'apply' : 'review');
     switchTab(defaultTab);
   }
@@ -320,19 +370,23 @@
   }
 
   async function submitBind() {
-    const data = {
-      userId: currentUserId,
-      studentId: document.getElementById('b-studentId').value.trim(),
-      name: document.getElementById('b-name').value.trim(),
-      company: document.getElementById('b-company').value,
-      className: document.getElementById('b-class').value,
-      email: document.getElementById('b-email').value.trim()
-    };
-    if (!data.studentId || !data.name || !data.company || !data.className || !data.email) {
-      return alert("請完整填寫所有欄位並選擇中隊與班級");
+    const company = document.getElementById('b-company').value;
+    const studentId = document.getElementById('b-studentId').value.trim();
+    const name = document.getElementById('b-name').value.trim();
+    const authCode = document.getElementById('b-authCode').value.trim().toUpperCase();
+
+    if (!company || !studentId || !name || !authCode) {
+      return alert("請完整填寫中隊、學號、姓名與認證碼");
     }
-    await apiCall({ action: 'bindUser', data });
-    alert("綁定成功！");
+    if (!/^[A-Z]\d{4}$/.test(authCode)) {
+      return alert("認證碼格式不正確，請輸入身分證第 1 碼英文＋後 4 碼數字（例如 A1234）");
+    }
+
+    await apiCall({
+      action: 'bindUser',
+      data: { userId: currentUserId, company, studentId, name, authCode }
+    });
+    alert("身分核對通過，綁定成功！");
     location.reload();
   }
 
@@ -340,19 +394,23 @@
     const u = appData.user;
     const leaveType = document.getElementById('a-type').value;
     const hours = document.getElementById('a-hours').value;
+    const startVal = document.getElementById('a-start').value;
+    const endVal = document.getElementById('a-end').value;
+    const reason = document.getElementById('a-reason').value.trim();
+
     if (!leaveType) return alert("您目前無可用假別，請聯繫管理員配發");
+    if (!startVal || !endVal || !reason) return alert("請完整填寫時間與事由");
+    if (endVal <= startVal) return alert("結束時間必須晚於開始時間");
     if (!hours || Number(hours) <= 0) return alert("請填寫正確的請假時數");
 
     const data = {
       userId: currentUserId, studentId: u.學號, name: u.姓名,
       company: u.所屬中隊, className: u.班級,
       leaveType,
-      startTime: document.getElementById('a-start').value.replace('T', ' '),
-      endTime: document.getElementById('a-end').value.replace('T', ' '),
-      hours,
-      reason: document.getElementById('a-reason').value.trim()
+      startTime: startVal.replace('T', ' '),
+      endTime: endVal.replace('T', ' '),
+      hours, reason
     };
-    if (!data.startTime || !data.endTime || !data.reason) return alert("請完整填寫時間與事由");
     await apiCall({ action: 'submitLeave', data });
     alert("請假單已送出，等待區隊長審核！");
     location.reload();
@@ -361,7 +419,7 @@
   async function revokeLeave(requestId) {
     const reason = prompt("請輸入撤銷假單的原因：");
     if (!reason) return;
-    await apiCall({ action: 'requestRevoke', requestId, reason });
+    await apiCall({ action: 'requestRevoke', userId: currentUserId, requestId, reason });
     alert("已送出撤銷申請，等待區隊長審核！");
     location.reload();
   }
@@ -372,7 +430,7 @@
       comment = prompt("請輸入退回原因：");
       if (comment === null) return;
     }
-    await apiCall({ action: 'reviewLeave', requestId, reviewerRole: appData.user.角色, decision, comment });
+    await apiCall({ action: 'reviewLeave', userId: currentUserId, requestId, decision, comment });
     alert("審核完成！");
     location.reload();
   }
@@ -384,7 +442,7 @@
     const autoAssign = document.getElementById('ad-autoAssign').checked;
     if (!typeName) return alert("請輸入假別名稱");
     if (!isUnl && (!defaultHours || Number(defaultHours) <= 0)) return alert("請輸入年度預設時數");
-    await apiCall({ action: 'addLeaveType', typeName, defaultHours, autoAssign });
+    await apiCall({ action: 'addLeaveType', userId: currentUserId, typeName, defaultHours, autoAssign });
     alert("已成功新增假別！");
     location.reload();
   }
@@ -394,10 +452,59 @@
     const list = await apiCall({ action: 'getDailyOverview', dateStr });
     document.getElementById('overview-list').innerHTML = list.map(r => `
       <div class="list-item">
-        <div><strong>${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</strong>（${r.請假時數} 小時）</div>
-        <div style="margin-top:4px;">${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）｜<span class="badge bg-ok">${r.假別}</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</strong>
+          <span class="badge bg-ok">核准</span>
+        </div>
+        <div style="margin-top:4px;">
+          ${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）｜
+          <span class="badge bg-type">${r.假別}</span>
+          <span style="font-size:12px;color:#666;">${r.請假時數} 小時</span>
+        </div>
       </div>
     `).join('') || '<p style="color:#888;font-size:13px;">當日無核准請假人員</p>';
+  }
+
+  async function loadRangeQuery() {
+    const startDate = document.getElementById('q-start').value;
+    const endDate = document.getElementById('q-end').value;
+    const statusFilter = document.getElementById('q-status').value;
+    const classFilter = document.getElementById('q-class').value;
+
+    if (!startDate || !endDate) return alert("請選擇起始與結束日期");
+    if (startDate > endDate) return alert("結束日期不可早於起始日期");
+
+    const res = await apiCall({
+      action: 'getCompanyRangeLeaves',
+      userId: currentUserId,
+      startDate, endDate, statusFilter, classFilter
+    });
+
+    const summaryEl = document.getElementById('range-summary');
+    summaryEl.classList.remove('hidden');
+    summaryEl.innerText = `查詢範圍：${res.scope}（${startDate} ~ ${endDate}）｜共 ${res.list.length} 筆`;
+
+    document.getElementById('range-list').innerHTML = res.list.map(r => {
+      const badgeClass = getStatusBadgeClass(r.表單狀態);
+      const statusText = r.表單狀態 === '已核准' ? '核准' : r.表單狀態;
+      return `
+        <div class="list-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</strong>
+            <span class="badge ${badgeClass}">${statusText}</span>
+          </div>
+          <div style="font-size:13px;color:#333;margin-top:4px;">
+            <span class="badge bg-type">${r.假別}</span> ${r.請假時數} 小時｜${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}
+          </div>
+          <div style="font-size:12px;color:#777;margin-top:2px;">事由：${r.事由}${r.區隊長核准時間 ? '｜區隊長：' + r.區隊長核准時間 : ''}</div>
+        </div>`;
+    }).join('') || '<p style="color:#888;font-size:13px;">此區間內無符合條件之請假紀錄</p>';
+  }
+
+  function getStatusBadgeClass(status) {
+    if (status === '已核准') return 'bg-ok';
+    if (status === '已退回' || status === '已撤銷') return 'bg-no';
+    return 'bg-wait';
   }
 
   function formatDT(val) {

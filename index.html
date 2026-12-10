@@ -39,12 +39,12 @@
     .bal-sub { font-size: 14px; color: #666; line-height: 1.4; }
     .list-item { position: relative; overflow: hidden; border-bottom: 1px solid #e5e7eb; padding: 14px 4px; }
     .list-item:last-child { border-bottom: none; }
-    .list-item.has-watermark { min-height: 98px; padding-right: 122px; }
+    .list-item.has-watermark { min-height: 98px; padding-right: 126px; }
     .item-content { position: relative; z-index: 2; }
     .item-title { font-size: 18px; font-weight: bold; color: #111; }
     .item-main { font-size: 16px; color: #222; margin-top: 6px; line-height: 1.5; }
     .item-sub { font-size: 15px; color: #555; margin-top: 4px; line-height: 1.5; }
-    /* 紅色大型「核准」印章浮水印 */
+    /* 紅色大型「核准」印章浮水印（最終決行） */
     .watermark-approved {
       position: absolute;
       right: 8px;
@@ -61,6 +61,25 @@
       user-select: none;
       z-index: 1;
       line-height: 1.1;
+    }
+    /* 藍色大型「區隊長核准」兩行方章浮水印 */
+    .watermark-l1 {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%) rotate(-12deg);
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: rgba(21, 101, 192, 0.38);
+      border: 4px double rgba(21, 101, 192, 0.50);
+      border-radius: 10px;
+      padding: 4px 10px;
+      pointer-events: none;
+      user-select: none;
+      z-index: 1;
+      line-height: 1.2;
+      text-align: center;
     }
     .meta-bar { font-size: 15px; color: #333; background: #f8fafc; border: 1px solid #dbe2ea; padding: 12px; border-radius: 10px; margin: 12px 0; line-height: 1.6; }
     .edit-banner { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; padding: 10px 12px; border-radius: 10px; font-size: 15px; font-weight: bold; margin-bottom: 12px; }
@@ -146,9 +165,9 @@
     </div>
   </div>
 
-  <!-- 分頁 3：今日請假總覽 (全體，鎖定僅顯示今天) -->
+  <!-- 分頁 3：今日請假總覽 (全體，區隊長核准即顯示) -->
   <div id="view-overview" class="card hidden">
-    <h3>今日請假總覽（僅顯示今日核准假單）</h3>
+    <h3>今日請假總覽（區隊長核准即顯示）</h3>
     <div id="overview-date-bar" class="meta-bar">載入今日名單中...</div>
     <div id="overview-list"></div>
   </div>
@@ -469,21 +488,18 @@
       document.getElementById('nav-review').classList.add('hidden');
     }
 
-    // 渲染可請假別
     const avail = appData.availableLeaveTypes || [];
     document.getElementById('a-type').innerHTML = avail.map(t => {
       const label = t.isUnlimited ? `${t.name}（無上限）` : `${t.name}（可請餘額 ${t.remain} 小時）`;
       return `<option value="${t.name}">${label}</option>`;
     }).join('') || '<option value="">尚無可用假別</option>';
 
-    // 渲染事／病假合併額度提示
     const qs = appData.quotaSummary || { personalUsed: 0, sickUsed: 0, combinedUsed: 0, personalRemain: 120, combinedRemain: 240 };
     document.getElementById('quota-banner').innerHTML =
       `<strong>事／病假上限規則（含已核准及審核中）：</strong><br>` +
       `事假已用 <strong>${qs.personalUsed}</strong> / 120 小時（可請 ${qs.personalRemain} 小時）<br>` +
       `事＋病假合計已用 <strong>${qs.combinedUsed}</strong> / 240 小時（合計尚可請 ${qs.combinedRemain} 小時）`;
 
-    // 渲染餘額卡片
     document.getElementById('balance-list').innerHTML = appData.balances.map(b => {
       const isUnl = (String(b.總額度).trim() === '不限' || String(b.總額度).trim() === '');
       let displayRemain = b.剩餘時數;
@@ -503,7 +519,6 @@
         </div>`;
     }).join('') || '<p class="empty-msg">尚無額度或請假累計資料</p>';
 
-    // 渲染個人請假紀錄
     document.getElementById('my-requests-list').innerHTML = appData.myRequests.map(r => {
       const isApproved = (r.表單狀態 === '已核准');
       const isEditable = (r.表單狀態 === '待區隊長審核');
@@ -536,7 +551,6 @@
         </div>`;
     }).join('') || '<p class="empty-msg">尚無請假紀錄</p>';
 
-    // 主管待簽核區塊（L1 / L2 / L3）
     if (isApprover) {
       document.getElementById('review-section').classList.remove('hidden');
       document.getElementById('review-title').innerText = u.角色 === 'L3'
@@ -567,7 +581,6 @@
       }).join('') || '<p class="empty-msg">目前無待簽核案件</p>';
     }
 
-    // 日期區間查閱區塊（L1 / L2 鎖定中隊；L3 / Admin 開放跨中隊篩選）
     if (isReviewer) {
       document.getElementById('range-query-section').classList.remove('hidden');
       document.getElementById('range-title').innerText = canViewAllCompanies
@@ -578,7 +591,6 @@
       document.getElementById('q-end').value = getLocalDateStr(6);
     }
 
-    // 管理員專區（配發特殊假＋新增假別）
     if (u.角色 === 'Admin') {
       document.getElementById('admin-section').classList.remove('hidden');
       document.getElementById('sp-type').innerHTML = (appData.leaveTypes || []).map(t => {
@@ -590,7 +602,6 @@
       loadAdminStudents();
     }
 
-    // 依角色校正預設與圖文選單導入分頁
     let urlTab = new URLSearchParams(window.location.search).get('tab');
     if (!isStudent && (urlTab === 'apply' || urlTab === 'balance')) urlTab = 'review';
     if (isStudent && urlTab === 'review') urlTab = 'apply';
@@ -690,7 +701,6 @@
     const hours = calcLeaveHours();
     if (!hours || hours <= 0) return alert("結束時間必須晚於開始時間");
 
-    // 前端即時檢查：時段重疊與 120 / 240 上限
     const newStartMs = parseLocalDT(startVal).getTime();
     const newEndMs = parseLocalDT(endVal).getTime();
     const activeReqs = (appData.myRequests || []).filter(r =>
@@ -816,21 +826,40 @@
     location.reload();
   }
 
+  function isOverviewFinalApproved(r) {
+    if (r.overviewStage) return r.overviewStage === 'FINAL';
+    return r.表單狀態 === '已核准' || String(r.表單狀態 || '').startsWith('撤銷待');
+  }
+
   async function loadOverview() {
     const res = await apiCall({ action: 'getDailyOverview' });
-    document.getElementById('overview-date-bar').innerText = `今日日期：${res.date}｜已核准請假共 ${res.list.length} 筆`;
-    document.getElementById('overview-list').innerHTML = res.list.map(r => `
-      <div class="list-item has-watermark">
-        <div class="watermark-approved">核准</div>
-        <div class="item-content">
-          <div class="item-title">${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</div>
-          <div class="item-main">${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</div>
-          <div class="item-sub">
-            <span class="badge bg-type">${r.假別}</span> <strong>${r.請假時數} 小時</strong>
+    const list = res.list || [];
+    const finalCount = list.filter(r => isOverviewFinalApproved(r)).length;
+    const l1Count = list.length - finalCount;
+
+    document.getElementById('overview-date-bar').innerText =
+      `今日日期：${res.date}｜共 ${list.length} 筆（正式核准 ${finalCount} 筆／區隊長核准 ${l1Count} 筆）`;
+
+    document.getElementById('overview-list').innerHTML = list.map(r => {
+      const isFinal = isOverviewFinalApproved(r);
+      const watermark = isFinal
+        ? '<div class="watermark-approved">核准</div>'
+        : '<div class="watermark-l1">區隊長<br>核准</div>';
+      const stageNote = (!isFinal && r.表單狀態 === '待大/副大隊長審核')
+        ? ' <span class="badge bg-wait">待大隊決行</span>'
+        : '';
+      return `
+        <div class="list-item has-watermark">
+          ${watermark}
+          <div class="item-content">
+            <div class="item-title">${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</div>
+            <div class="item-main">${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</div>
+            <div class="item-sub">
+              <span class="badge bg-type">${r.假別}</span> <strong>${r.請假時數} 小時</strong>${stageNote}
+            </div>
           </div>
-        </div>
-      </div>
-    `).join('') || '<p class="empty-msg">今日無核准請假人員</p>';
+        </div>`;
+    }).join('') || '<p class="empty-msg">今日無核准請假人員</p>';
   }
 
   async function loadRangeQuery() {

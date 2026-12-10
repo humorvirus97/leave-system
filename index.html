@@ -88,12 +88,16 @@
     .nav button { flex: 1; margin: 0; border-radius: 0; background: #fff; color: #555; font-size: 14px; padding: 12px 2px; font-weight: 600; }
     .nav button.active { color: var(--primary); font-weight: 800; border-top: 3px solid var(--primary); }
     .hidden { display: none !important; }
-    #loading { position: fixed; inset: 0; background: rgba(255,255,255,0.94); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 99; font-size: 19px; font-weight: bold; color: var(--primary); padding: 20px; text-align: center; word-break: break-all; }
+    #loading { position: fixed; inset: 0; background: rgba(255,255,255,0.94); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 99; font-size: 19px; font-weight: bold; color: var(--primary); padding: 24px; text-align: center; word-break: break-word; gap: 14px; }
+    #loading-retry-btn { width: auto; padding: 10px 24px; font-size: 16px; margin-top: 4px; }
   </style>
 </head>
 <body>
 
-<div id="loading">系統載入中，請稍候...</div>
+<div id="loading">
+  <div id="loading-text">系統載入中，請稍候...</div>
+  <button id="loading-retry-btn" class="btn-primary hidden" onclick="location.reload()">重新載入</button>
+</div>
 
 <header>
   <span>特考班差勤系統</span>
@@ -165,9 +169,9 @@
     </div>
   </div>
 
-  <!-- 分頁 3：今日請假總覽 (全體，區隊長核准即顯示) -->
+  <!-- 分頁 3：今日請假狀態 (全體，區隊長核准即顯示) -->
   <div id="view-overview" class="card hidden">
-    <h3>今日請假總覽（區隊長核准即顯示）</h3>
+    <h3>今日請假狀態（營區出入證明）</h3>
     <div id="overview-date-bar" class="meta-bar">載入今日名單中...</div>
     <div id="overview-list"></div>
   </div>
@@ -302,7 +306,7 @@
 <nav id="bottom-nav" class="nav hidden">
   <button id="nav-apply" onclick="switchTab('apply')">📝 請假</button>
   <button id="nav-balance" onclick="switchTab('balance')">📊 餘額紀錄</button>
-  <button id="nav-overview" onclick="switchTab('overview')">📅 今日總覽</button>
+  <button id="nav-overview" onclick="switchTab('overview')">📅 今日狀態</button>
   <button id="nav-review" onclick="switchTab('review')">✅ 簽核查詢</button>
 </nav>
 
@@ -314,9 +318,26 @@
 
   const INACTIVE_STATUSES = ['已退回', '已撤銷', '已取消'];
   const L3_HOURS_THRESHOLD = 72;
+  const API_MAX_RETRIES = 2;
+
   let currentUserId = "";
   let appData = {};
   let editingRequestId = null;
+  let activeApiCount = 0;
+
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  function showLoading(msg, showRetryBtn = false) {
+    document.getElementById('loading-text').innerText = msg || "系統載入中，請稍候...";
+    document.getElementById('loading-retry-btn').classList.toggle('hidden', !showRetryBtn);
+    document.getElementById('loading').classList.remove('hidden');
+  }
+
+  function hideLoading() {
+    document.getElementById('loading').classList.add('hidden');
+  }
 
   function getLocalDateStr(offsetDays = 0) {
     const d = new Date();
@@ -421,24 +442,74 @@
     return hours;
   }
 
-  async function apiCall(payload) {
-    const loadingEl = document.getElementById('loading');
-    loadingEl.innerText = "系統載入中，請稍候...";
-    loadingEl.classList.remove('hidden');
+  // 含自動隨機延遲重試與友善過載提示的 API 呼叫函式
+  async function apiCall(payload, options = {}) {
+    const silentAlert = Boolean(options.silentAlert);
+    activeApiCount++;
+    showLoading("系統載入中，請稍候...", false);
+
     try {
-      const res = await fetch(GAS_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-      });
-      const json = await res.json();
-      if (json.status !== 'ok') throw new Error(json.message);
-      return json.data;
-    } catch (err) {
-      alert("操作失敗：" + err.message);
-      throw err;
+      for (let attempt = 0; attempt <= API_MAX_RETRIES; attempt++) {
+        try {
+          const res = await fetch(GAS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!res.ok) {
+            const busyErr = new Error('系統忙碌中');
+            busyErr.retryable = true;
+            throw busyErr;
+          }
+
+          let json;
+          try {
+            json = await res.json();
+          } catch (parseErr) {
+            // Google 過載時會回傳 HTML 頁面而非 JSON
+            const busyErr = new Error('系統忙碌中');
+            busyErr.retryable = true;
+            throw busyErr;
+          }
+
+          if (json.status !== 'ok') {
+            const apiErr = new Error(json.message || '系統發生錯誤');
+            if (json.code === 'SYSTEM_BUSY') {
+              apiErr.retryable = true;
+            }
+            throw apiErr;
+          }
+
+          return json.data;
+        } catch (err) {
+          // 網路中斷、CORS 擋下過載頁 (TypeError) 或後端回傳 SYSTEM_BUSY 時自動重試
+          const isTransient = Boolean(err.retryable) || err instanceof TypeError;
+
+          if (isTransient && attempt < API_MAX_RETRIES) {
+            const jitterMs = 1000 + attempt * 800 + Math.floor(Math.random() * 1500);
+            showLoading(`目前同時使用人數較多，系統自動排隊重試中（${attempt + 1}/${API_MAX_RETRIES}）...`, false);
+            await sleep(jitterMs);
+            continue;
+          }
+
+          if (isTransient) {
+            const friendlyMsg = "目前同時使用人數較多，系統暫時忙碌，請稍候 3～5 秒再試一次！";
+            if (!silentAlert) alert(friendlyMsg);
+            const finalErr = new Error(friendlyMsg);
+            finalErr.isOverload = true;
+            throw finalErr;
+          }
+
+          if (!silentAlert) alert("操作失敗：" + err.message);
+          throw err;
+        }
+      }
     } finally {
-      loadingEl.classList.add('hidden');
+      activeApiCount = Math.max(0, activeApiCount - 1);
+      if (activeApiCount === 0) {
+        hideLoading();
+      }
     }
   }
 
@@ -453,7 +524,7 @@
       const profile = await liff.getProfile();
       currentUserId = profile.userId;
 
-      appData = await apiCall({ action: 'getInitData', userId: currentUserId });
+      appData = await apiCall({ action: 'getInitData', userId: currentUserId }, { silentAlert: true });
 
       if (!appData.isBound) {
         document.getElementById('view-bind').classList.remove('hidden');
@@ -462,9 +533,10 @@
 
       setupUI();
     } catch (e) {
-      const loadingEl = document.getElementById('loading');
-      loadingEl.classList.remove('hidden');
-      loadingEl.innerText = "系統載入失敗：" + (e.message || "請關閉視窗後重試");
+      const msg = (e && e.isOverload)
+        ? "目前同時進入系統的人數較多，請稍候 3～5 秒後點擊下方按鈕重新載入。"
+        : "系統載入失敗：" + ((e && e.message) || "請稍後再試");
+      showLoading(msg, true);
     }
   }
 

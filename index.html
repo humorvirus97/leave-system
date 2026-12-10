@@ -6,63 +6,70 @@
   <title>特考班差勤管理系統</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
-    :root { --primary: #06c755; --bg: #f4f6f9; --card: #ffffff; --text: #222; --muted: #666; --danger: #d32f2f; --warn: #fb8c00; }
+    :root { --primary: #06c755; --bg: #f4f6f9; --card: #ffffff; --text: #1a1a1a; --muted: #555; --danger: #d32f2f; --warn: #ef6c00; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
-    body { margin: 0; padding: 0 0 75px 0; background: var(--bg); color: var(--text); }
-    header { background: var(--primary); color: #fff; padding: 14px 16px; font-size: 18px; font-weight: bold; position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; }
-    header small { font-size: 12px; font-weight: normal; opacity: 0.92; }
-    .container { padding: 14px; max-width: 600px; margin: 0 auto; }
-    .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
-    h3 { margin: 0 0 12px 0; font-size: 16px; border-left: 4px solid var(--primary); padding-left: 8px; }
-    label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
-    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; background: #fff; }
-    input[type="checkbox"] { width: auto; margin-right: 6px; transform: scale(1.1); }
-    .check-row { display: flex; align-items: center; margin-top: 10px; font-size: 14px; color: var(--text); }
-    button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 12px; }
+    body { margin: 0; padding: 0 0 88px 0; background: var(--bg); color: var(--text); font-size: 17px; line-height: 1.5; }
+    header { background: var(--primary); color: #fff; padding: 16px; font-size: 21px; font-weight: bold; position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    header small { font-size: 14px; font-weight: normal; opacity: 0.95; text-align: right; }
+    .container { padding: 14px; max-width: 640px; margin: 0 auto; }
+    .card { background: var(--card); border-radius: 14px; padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+    h3 { margin: 0 0 14px 0; font-size: 19px; border-left: 5px solid var(--primary); padding-left: 10px; line-height: 1.35; }
+    label { display: block; font-size: 16px; font-weight: 600; color: #333; margin: 12px 0 6px; }
+    input, select, textarea { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 10px; font-size: 17px; background: #fff; color: var(--text); }
+    input[type="checkbox"] { width: auto; margin-right: 8px; transform: scale(1.3); }
+    .check-row { display: flex; align-items: center; margin-top: 12px; font-size: 16px; color: var(--text); }
+    button { width: 100%; padding: 14px; border: none; border-radius: 10px; font-size: 18px; font-weight: bold; cursor: pointer; margin-top: 14px; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-danger { background: var(--danger); color: #fff; }
     .btn-warn { background: var(--warn); color: #fff; }
-    .btn-outline { background: #fff; color: var(--text); border: 1px solid #ccc; }
-    .btn-sm { padding: 6px 12px; font-size: 13px; width: auto; margin-top: 8px; }
-    .row { display: flex; gap: 8px; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid #bbb; }
+    .btn-sm { padding: 9px 14px; font-size: 16px; width: auto; margin-top: 10px; }
+    .row { display: flex; gap: 10px; }
     .row > * { flex: 1; }
-    .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 14px; font-weight: bold; white-space: nowrap; }
     .bg-wait { background: #fff3e0; color: #e65100; }
     .bg-ok { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; }
     .bg-no { background: #eceff1; color: #546e7a; }
     .bg-type { background: #e3f2fd; color: #1565c0; }
-    .bal-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .bal-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; text-align: center; }
-    .bal-num { font-size: 22px; font-weight: bold; color: var(--primary); margin: 4px 0; }
-    .list-item { position: relative; overflow: hidden; border-bottom: 1px solid #eee; padding: 12px 4px; }
+    .bal-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .bal-box { background: #f8fafc; border: 1px solid #dde4ec; border-radius: 12px; padding: 14px 10px; text-align: center; }
+    .bal-title { font-size: 16px; font-weight: bold; color: #222; }
+    .bal-num { font-size: 28px; font-weight: bold; color: var(--primary); margin: 6px 0; line-height: 1.2; }
+    .bal-unit { font-size: 15px; color: #555; font-weight: normal; }
+    .bal-sub { font-size: 14px; color: #666; line-height: 1.4; }
+    .list-item { position: relative; overflow: hidden; border-bottom: 1px solid #e5e7eb; padding: 14px 4px; }
     .list-item:last-child { border-bottom: none; }
-    .list-item.has-watermark { min-height: 82px; padding-right: 104px; }
+    .list-item.has-watermark { min-height: 98px; padding-right: 122px; }
     .item-content { position: relative; z-index: 2; }
+    .item-title { font-size: 18px; font-weight: bold; color: #111; }
+    .item-main { font-size: 16px; color: #222; margin-top: 6px; line-height: 1.5; }
+    .item-sub { font-size: 15px; color: #555; margin-top: 4px; line-height: 1.5; }
     /* 紅色大型「核准」印章浮水印 */
     .watermark-approved {
       position: absolute;
       right: 8px;
       top: 50%;
       transform: translateY(-50%) rotate(-12deg);
-      font-size: 30px;
+      font-size: 36px;
       font-weight: 900;
-      letter-spacing: 4px;
-      color: rgba(211, 47, 47, 0.34);
-      border: 3px double rgba(211, 47, 47, 0.45);
-      border-radius: 8px;
-      padding: 2px 10px;
+      letter-spacing: 5px;
+      color: rgba(211, 47, 47, 0.36);
+      border: 4px double rgba(211, 47, 47, 0.48);
+      border-radius: 10px;
+      padding: 4px 12px;
       pointer-events: none;
       user-select: none;
       z-index: 1;
-      line-height: 1.15;
+      line-height: 1.1;
     }
-    .meta-bar { font-size: 13px; color: #444; background: #f8fafc; border: 1px solid #e2e8f0; padding: 9px 12px; border-radius: 8px; margin: 10px 0; line-height: 1.5; }
-    .edit-banner { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 10px; }
-    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #ddd; display: flex; z-index: 20; }
-    .nav button { flex: 1; margin: 0; border-radius: 0; background: #fff; color: var(--muted); font-size: 12px; padding: 10px 4px; font-weight: normal; }
-    .nav button.active { color: var(--primary); font-weight: bold; border-top: 2px solid var(--primary); }
+    .meta-bar { font-size: 15px; color: #333; background: #f8fafc; border: 1px solid #dbe2ea; padding: 12px; border-radius: 10px; margin: 12px 0; line-height: 1.6; }
+    .edit-banner { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; padding: 10px 12px; border-radius: 10px; font-size: 15px; font-weight: bold; margin-bottom: 12px; }
+    .empty-msg { color: #666; font-size: 16px; margin: 8px 0; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #ccc; display: flex; z-index: 20; }
+    .nav button { flex: 1; margin: 0; border-radius: 0; background: #fff; color: #555; font-size: 14px; padding: 12px 2px; font-weight: 600; }
+    .nav button.active { color: var(--primary); font-weight: 800; border-top: 3px solid var(--primary); }
     .hidden { display: none !important; }
-    #loading { position: fixed; inset: 0; background: rgba(255,255,255,0.92); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 99; font-weight: bold; color: var(--primary); padding: 20px; text-align: center; word-break: break-all; }
+    #loading { position: fixed; inset: 0; background: rgba(255,255,255,0.94); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 99; font-size: 19px; font-weight: bold; color: var(--primary); padding: 20px; text-align: center; word-break: break-all; }
   </style>
 </head>
 <body>
@@ -78,12 +85,12 @@
   <!-- 首次登入名冊核對綁定畫面 -->
   <div id="view-bind" class="card hidden">
     <h3>首次使用：身分核對綁定</h3>
-    <p style="font-size:13px;color:#666;">請先選擇身分，並輸入與名冊相符的個人資料。</p>
+    <p style="font-size:15px;color:#555;margin:0 0 8px 0;">請先選擇身分，並輸入與名冊相符的個人資料。</p>
 
     <label>身分選擇</label>
     <select id="b-identity" onchange="toggleIdentity()">
       <option value="student">學員</option>
-      <option value="staff">幹部（區隊長 / 副中隊長 / 中隊長 / 管理員）</option>
+      <option value="staff">幹部（區隊長 / 副中隊長 / 中隊長 / 大隊長 / 副大隊長 / 管理員）</option>
     </select>
 
     <label>所屬中隊</label>
@@ -118,8 +125,8 @@
     <label>結束時間</label>
     <input type="datetime-local" id="a-end" onchange="calcLeaveHours()" oninput="calcLeaveHours()">
     <label>請假時數（系統自動計算，未滿 1 小時以 1 小時計）</label>
-    <input type="number" id="a-hours" readonly placeholder="選取起訖時間後自動顯示" style="background:#f1f5f9;color:#333;font-weight:bold;">
-    <div id="a-hours-hint" style="font-size:12px;color:#666;margin-top:4px;"></div>
+    <input type="number" id="a-hours" readonly placeholder="選取起訖時間後自動顯示" style="background:#f1f5f9;color:#222;font-weight:bold;">
+    <div id="a-hours-hint" style="font-size:15px;font-weight:600;color:#555;margin-top:6px;line-height:1.45;"></div>
     <label>請假事由</label>
     <textarea id="a-reason" rows="3" placeholder="請簡述請假原因"></textarea>
     <button id="btn-submit-leave" class="btn-primary" onclick="submitLeave()">送出請假申請</button>
@@ -146,7 +153,7 @@
     <div id="overview-list"></div>
   </div>
 
-  <!-- 分頁 4：主管簽核、區間查閱與管理 (L1 / L2含中隊長 / Admin) -->
+  <!-- 分頁 4：主管簽核、區間查閱與管理 (L1 / L2 / L3 / Admin) -->
   <div id="view-review" class="hidden">
     <div id="review-section" class="card hidden">
       <h3 id="review-title">待簽核案件</h3>
@@ -154,7 +161,15 @@
     </div>
 
     <div id="range-query-section" class="card hidden">
-      <h3 id="range-title">中隊請假區間查詢</h3>
+      <h3 id="range-title">請假區間查詢</h3>
+      <div id="q-company-wrap" class="hidden">
+        <label>所屬中隊篩選</label>
+        <select id="q-company">
+          <option value="ALL">全部中隊</option>
+          <option value="第一中隊">第一中隊</option>
+          <option value="第二中隊">第二中隊</option>
+        </select>
+      </div>
       <div class="row">
         <div>
           <label>起始日期</label>
@@ -237,7 +252,7 @@
         <select id="sp-type" onchange="syncSpecialTypeDefaults()"></select>
         <div class="check-row">
           <input type="checkbox" id="sp-unlimited" onchange="toggleSpUnlimited()">
-          <label for="sp-unlimited" style="margin:0;color:#222;">無上限假別（不設時數上限）</label>
+          <label for="sp-unlimited" style="margin:0;font-weight:normal;">無上限假別（不設時數上限）</label>
         </div>
         <label>配發時數（小時）</label>
         <input type="number" id="sp-hours" min="1" value="8">
@@ -250,13 +265,13 @@
         <input type="text" id="ad-typeName" placeholder="例如：公假、公傷假、生理假">
         <div class="check-row">
           <input type="checkbox" id="ad-unlimited" onchange="toggleUnlimited()">
-          <label for="ad-unlimited" style="margin:0;color:#222;">無上限假別（不設預設時數）</label>
+          <label for="ad-unlimited" style="margin:0;font-weight:normal;">無上限假別（不設預設時數）</label>
         </div>
         <label>年度預設時數（小時）</label>
         <input type="number" id="ad-hours" min="1" value="8">
         <div class="check-row">
           <input type="checkbox" id="ad-autoAssign" checked>
-          <label for="ad-autoAssign" style="margin:0;color:#222;">全員預設開放（特殊身分假別請取消勾選）</label>
+          <label for="ad-autoAssign" style="margin:0;font-weight:normal;">全員預設開放（特殊身分假別請取消勾選）</label>
         </div>
         <button class="btn-primary" onclick="submitAddType()">新增假別</button>
       </div>
@@ -279,6 +294,7 @@
   // ==================================
 
   const INACTIVE_STATUSES = ['已退回', '已撤銷', '已取消'];
+  const L3_HOURS_THRESHOLD = 72;
   let currentUserId = "";
   let appData = {};
   let editingRequestId = null;
@@ -303,7 +319,7 @@
         <option value="" disabled selected>請選擇所屬中隊</option>
         <option value="第一中隊">第一中隊</option>
         <option value="第二中隊">第二中隊</option>
-        <option value="不分中隊">不分中隊（管理員）</option>`;
+        <option value="不分中隊">不分中隊（大隊部 / 管理員）</option>`;
     } else {
       compSel.innerHTML = `
         <option value="" disabled selected>請選擇所屬中隊</option>
@@ -376,8 +392,13 @@
     const rawH = Math.floor(diffMin / 60);
     const rawM = diffMin % 60;
     hoursEl.value = hours;
-    hintEl.style.color = '#2e7d32';
-    hintEl.innerText = `實際經過 ${rawH} 小時 ${rawM} 分鐘 → 系統計為 ${hours} 小時`;
+    if (hours >= L3_HOURS_THRESHOLD) {
+      hintEl.style.color = '#e65100';
+      hintEl.innerText = `實際經過 ${rawH} 小時 ${rawM} 分鐘 → 計為 ${hours} 小時（滿 72 小時須經中/副中隊長審核後，再呈大/副大隊長批准）`;
+    } else {
+      hintEl.style.color = '#2e7d32';
+      hintEl.innerText = `實際經過 ${rawH} 小時 ${rawM} 分鐘 → 系統計為 ${hours} 小時`;
+    }
     return hours;
   }
 
@@ -431,11 +452,14 @@
   function setupUI() {
     const u = appData.user;
     const titleLabel = u.職稱 || u.角色;
-    document.getElementById('userHeader').innerText = `${u.姓名} (${u.所屬中隊 || ''} ${titleLabel})`;
+    const compLabel = (u.角色 === 'L3' || u.角色 === 'Admin') ? '' : `${u.所屬中隊 || ''} `;
+    document.getElementById('userHeader').innerText = `${u.姓名} (${compLabel}${titleLabel})`;
     document.getElementById('bottom-nav').classList.remove('hidden');
 
     const isStudent = (u.角色 === 'Student');
-    const isReviewer = (u.角色 === 'L1' || u.角色 === 'L2' || u.角色 === 'Admin');
+    const isApprover = (u.角色 === 'L1' || u.角色 === 'L2' || u.角色 === 'L3');
+    const isReviewer = (isApprover || u.角色 === 'Admin');
+    const canViewAllCompanies = (u.角色 === 'L3' || u.角色 === 'Admin');
 
     if (!isStudent) {
       document.getElementById('nav-apply').classList.add('hidden');
@@ -473,13 +497,13 @@
       }
       return `
         <div class="bal-box">
-          <div style="font-size:13px;font-weight:bold;">${b.假別名稱}</div>
-          <div class="bal-num">${isUnl ? '不限' : displayRemain + ' <span style="font-size:12px;color:#666;">小時</span>'}</div>
-          <div style="font-size:11px;color:#888;">${subText}</div>
+          <div class="bal-title">${b.假別名稱}</div>
+          <div class="bal-num">${isUnl ? '不限' : displayRemain + ' <span class="bal-unit">小時</span>'}</div>
+          <div class="bal-sub">${subText}</div>
         </div>`;
-    }).join('') || '<p style="color:#888;font-size:13px;">尚無額度或請假累計資料</p>';
+    }).join('') || '<p class="empty-msg">尚無額度或請假累計資料</p>';
 
-    // 渲染個人請假紀錄（未經區隊長審核可修改/取消；已核准顯示紅色大浮水印＋撤銷按鈕）
+    // 渲染個人請假紀錄
     document.getElementById('my-requests-list').innerHTML = appData.myRequests.map(r => {
       const isApproved = (r.表單狀態 === '已核准');
       const isEditable = (r.表單狀態 === '待區隊長審核');
@@ -488,60 +512,73 @@
       let actionBtns = '';
       if (isEditable) {
         actionBtns = `
-          <div class="row" style="max-width:220px;">
+          <div class="row" style="max-width:260px;">
             <button class="btn-warn btn-sm" onclick="startEditLeave('${r.表單編號}')">修改內容</button>
             <button class="btn-danger btn-sm" onclick="cancelLeaveReq('${r.表單編號}')">取消申請</button>
           </div>`;
       } else if (isApproved) {
         actionBtns = `<button class="btn-danger btn-sm" onclick="revokeLeave('${r.表單編號}')">申請撤銷</button>`;
       }
+      const trail = buildApprovalTrail(r);
       return `
         <div class="list-item ${isApproved ? 'has-watermark' : ''}">
           ${watermark}
           <div class="item-content">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong>${r.假別} (${r.請假時數} 小時)</strong>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="item-title">${r.假別}（${r.請假時數} 小時）</span>
               ${isApproved ? '' : `<span class="badge ${badgeClass}">${r.表單狀態}</span>`}
             </div>
-            <div style="font-size:13px;color:#555;margin-top:4px;">${formatDT(r.開始時間)} ~ ${formatDT(r.結束時間)}</div>
-            <div style="font-size:12px;color:#888;">事由：${r.事由}${r.退回原因 ? '｜備註：' + r.退回原因 : ''}</div>
+            <div class="item-main">${formatDT(r.開始時間)} ~ ${formatDT(r.結束時間)}</div>
+            <div class="item-sub">事由：${r.事由}${r.退回原因 ? '｜備註：' + r.退回原因 : ''}</div>
+            ${trail ? `<div class="item-sub">${trail}</div>` : ''}
             ${actionBtns}
           </div>
         </div>`;
-    }).join('') || '<p style="color:#888;font-size:13px;">尚無請假紀錄</p>';
+    }).join('') || '<p class="empty-msg">尚無請假紀錄</p>';
 
-    // 主管待簽核與區間查閱區塊
-    if (u.角色 === 'L1' || u.角色 === 'L2') {
+    // 主管待簽核區塊（L1 / L2 / L3）
+    if (isApprover) {
       document.getElementById('review-section').classList.remove('hidden');
-      document.getElementById('review-title').innerText = `待簽核案件（${u.所屬中隊}）`;
-      document.getElementById('pending-list').innerHTML = appData.pendingReviews.map(r => `
-        <div class="list-item">
-          <div class="item-content">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>${r.姓名}（${r.班級 || ''}）</strong>
-              <span class="badge bg-wait">${r.表單狀態}</span>
+      document.getElementById('review-title').innerText = u.角色 === 'L3'
+        ? '待簽核案件（全大隊滿 72 小時）'
+        : `待簽核案件（${u.所屬中隊}）`;
+      document.getElementById('pending-list').innerHTML = appData.pendingReviews.map(r => {
+        const trail = buildApprovalTrail(r);
+        const unitText = u.角色 === 'L3' ? `${r.所屬中隊 || ''} ${r.班級 || ''}` : `${r.班級 || ''}`;
+        return `
+          <div class="list-item">
+            <div class="item-content">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="item-title">${r.姓名}（${unitText.trim()}）</span>
+                <span class="badge bg-wait">${r.表單狀態}</span>
+              </div>
+              <div class="item-main">
+                <span class="badge bg-type">${r.假別}</span> <strong>${r.請假時數} 小時</strong>
+              </div>
+              <div class="item-main">${formatDT(r.開始時間)} ~ ${formatDT(r.結束時間)}</div>
+              <div class="item-sub">事由：${r.事由}${r.退回原因 ? '｜' + r.退回原因 : ''}</div>
+              ${trail ? `<div class="item-sub">${trail}</div>` : ''}
+              <div class="row">
+                <button class="btn-primary btn-sm" onclick="review('${r.表單編號}', 'approve')">核准</button>
+                <button class="btn-danger btn-sm" onclick="review('${r.表單編號}', 'reject')">退回</button>
+              </div>
             </div>
-            <div style="font-size:14px;margin:4px 0;">${r.假別}｜${r.請假時數} 小時</div>
-            <div style="font-size:13px;color:#555;">${formatDT(r.開始時間)} ~ ${formatDT(r.結束時間)}</div>
-            <div style="font-size:12px;color:#777;">事由：${r.事由}${r.退回原因 ? '｜' + r.退回原因 : ''}</div>
-            <div class="row">
-              <button class="btn-primary btn-sm" onclick="review('${r.表單編號}', 'approve')">核准</button>
-              <button class="btn-danger btn-sm" onclick="review('${r.表單編號}', 'reject')">退回</button>
-            </div>
-          </div>
-        </div>
-      `).join('') || '<p style="color:#888;font-size:13px;">目前無待簽核案件</p>';
+          </div>`;
+      }).join('') || '<p class="empty-msg">目前無待簽核案件</p>';
     }
 
+    // 日期區間查閱區塊（L1 / L2 鎖定中隊；L3 / Admin 開放跨中隊篩選）
     if (isReviewer) {
       document.getElementById('range-query-section').classList.remove('hidden');
-      document.getElementById('range-title').innerText = u.角色 === 'Admin'
-        ? '請假區間查詢（全部中隊）'
+      document.getElementById('range-title').innerText = canViewAllCompanies
+        ? '請假區間查詢（全大隊 / 跨中隊）'
         : `${u.所屬中隊} 請假區間查詢`;
+      document.getElementById('q-company-wrap').classList.toggle('hidden', !canViewAllCompanies);
       document.getElementById('q-start').value = getLocalDateStr(0);
       document.getElementById('q-end').value = getLocalDateStr(6);
     }
 
+    // 管理員專區（配發特殊假＋新增假別）
     if (u.角色 === 'Admin') {
       document.getElementById('admin-section').classList.remove('hidden');
       document.getElementById('sp-type').innerHTML = (appData.leaveTypes || []).map(t => {
@@ -559,6 +596,14 @@
     if (isStudent && urlTab === 'review') urlTab = 'apply';
     const defaultTab = urlTab || (isStudent ? 'apply' : 'review');
     switchTab(defaultTab);
+  }
+
+  function buildApprovalTrail(r) {
+    const parts = [];
+    if (r.區隊長核准時間) parts.push(`一關：${r.區隊長核准時間}`);
+    if (r.副中隊長核准時間) parts.push(`二關：${r.副中隊長核准時間}`);
+    if (r.大隊核准時間) parts.push(`大隊：${r.大隊核准時間}`);
+    return parts.join('｜');
   }
 
   function switchTab(tab) {
@@ -675,13 +720,14 @@
 
     const startTime = startVal.replace('T', ' ');
     const endTime = endVal.replace('T', ' ');
+    const l3Note = hours >= L3_HOURS_THRESHOLD ? '（滿 72 小時將呈大/副大隊長批准）' : '';
 
     if (editingRequestId) {
       await apiCall({
         action: 'editLeave',
         data: { userId: currentUserId, requestId: editingRequestId, leaveType, startTime, endTime, reason }
       });
-      alert(`假單修改完成（共計 ${hours} 小時）！`);
+      alert(`假單修改完成（共計 ${hours} 小時）${l3Note}！`);
     } else {
       await apiCall({
         action: 'submitLeave',
@@ -691,7 +737,7 @@
           leaveType, startTime, endTime, hours, reason
         }
       });
-      alert(`請假單已送出（共計 ${hours} 小時），等待區隊長審核！`);
+      alert(`請假單已送出（共計 ${hours} 小時），等待區隊長審核${l3Note}！`);
     }
     location.reload();
   }
@@ -707,7 +753,7 @@
     const reason = prompt("請輸入撤銷假單的原因：");
     if (!reason) return;
     await apiCall({ action: 'requestRevoke', userId: currentUserId, requestId, reason });
-    alert("已送出撤銷申請，等待區隊長審核！");
+    alert("已送出撤銷申請，等待主管審核！");
     location.reload();
   }
 
@@ -717,8 +763,8 @@
       comment = prompt("請輸入退回原因：");
       if (comment === null) return;
     }
-    await apiCall({ action: 'reviewLeave', userId: currentUserId, requestId, decision, comment });
-    alert("審核完成！");
+    const res = await apiCall({ action: 'reviewLeave', userId: currentUserId, requestId, decision, comment });
+    alert((res && res.message) ? res.message : "審核完成！");
     location.reload();
   }
 
@@ -777,15 +823,14 @@
       <div class="list-item has-watermark">
         <div class="watermark-approved">核准</div>
         <div class="item-content">
-          <div><strong>${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</strong></div>
-          <div style="margin-top:4px;">
-            ${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）｜
-            <span class="badge bg-type">${r.假別}</span>
-            <span style="font-size:12px;color:#666;">${r.請假時數} 小時</span>
+          <div class="item-title">${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</div>
+          <div class="item-main">${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</div>
+          <div class="item-sub">
+            <span class="badge bg-type">${r.假別}</span> <strong>${r.請假時數} 小時</strong>
           </div>
         </div>
       </div>
-    `).join('') || '<p style="color:#888;font-size:13px;">今日無核准請假人員</p>';
+    `).join('') || '<p class="empty-msg">今日無核准請假人員</p>';
   }
 
   async function loadRangeQuery() {
@@ -793,6 +838,10 @@
     const endDate = document.getElementById('q-end').value;
     const statusFilter = document.getElementById('q-status').value;
     const classFilter = document.getElementById('q-class').value;
+    const u = appData.user || {};
+    const companyFilter = (u.角色 === 'L3' || u.角色 === 'Admin')
+      ? document.getElementById('q-company').value
+      : 'ALL';
 
     if (!startDate || !endDate) return alert("請選擇起始與結束日期");
     if (startDate > endDate) return alert("結束日期不可早於起始日期");
@@ -800,7 +849,7 @@
     const res = await apiCall({
       action: 'getCompanyRangeLeaves',
       userId: currentUserId,
-      startDate, endDate, statusFilter, classFilter
+      startDate, endDate, statusFilter, classFilter, companyFilter
     });
 
     const summaryEl = document.getElementById('range-summary');
@@ -811,21 +860,23 @@
       const isApproved = (r.表單狀態 === '已核准');
       const badgeClass = getStatusBadgeClass(r.表單狀態);
       const watermark = isApproved ? '<div class="watermark-approved">核准</div>' : '';
+      const trail = buildApprovalTrail(r);
       return `
         <div class="list-item ${isApproved ? 'has-watermark' : ''}">
           ${watermark}
           <div class="item-content">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong>${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</strong>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="item-title">${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</span>
               ${isApproved ? '' : `<span class="badge ${badgeClass}">${r.表單狀態}</span>`}
             </div>
-            <div style="font-size:13px;color:#333;margin-top:4px;">
-              <span class="badge bg-type">${r.假別}</span> ${r.請假時數} 小時｜${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}
+            <div class="item-main">
+              <span class="badge bg-type">${r.假別}</span> <strong>${r.請假時數} 小時</strong>｜${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}
             </div>
-            <div style="font-size:12px;color:#777;margin-top:2px;">事由：${r.事由}${r.區隊長核准時間 ? '｜區隊長：' + r.區隊長核准時間 : ''}${r.副中隊長核准時間 ? '｜決行：' + r.副中隊長核准時間 : ''}</div>
+            <div class="item-sub">事由：${r.事由}</div>
+            ${trail ? `<div class="item-sub">${trail}</div>` : ''}
           </div>
         </div>`;
-    }).join('') || '<p style="color:#888;font-size:13px;">此區間內無符合條件之請假紀錄</p>';
+    }).join('') || '<p class="empty-msg">此區間內無符合條件之請假紀錄</p>';
   }
 
   function getStatusBadgeClass(status) {

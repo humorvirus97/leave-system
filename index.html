@@ -27,6 +27,7 @@
     .row { display: flex; gap: 10px; }
     .row > * { flex: 1; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 14px; font-weight: bold; white-space: nowrap; }
+    .bg-id { background: #334155; color: #fff; margin-right: 6px; font-size: 14px; padding: 2px 8px; border-radius: 6px; vertical-align: middle; }
     .bg-wait { background: #fff3e0; color: #e65100; }
     .bg-ok { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; }
     .bg-no { background: #eceff1; color: #546e7a; }
@@ -41,7 +42,7 @@
     .list-item:last-child { border-bottom: none; }
     .list-item.has-watermark { min-height: 98px; padding-right: 126px; }
     .item-content { position: relative; z-index: 2; }
-    .item-title { font-size: 18px; font-weight: bold; color: #111; }
+    .item-title { font-size: 18px; font-weight: bold; color: #111; line-height: 1.45; }
     .item-main { font-size: 16px; color: #222; margin-top: 6px; line-height: 1.5; }
     .item-sub { font-size: 15px; color: #555; margin-top: 4px; line-height: 1.5; }
     /* 紅色大型「核准」印章浮水印（最終決行） */
@@ -62,7 +63,7 @@
       z-index: 1;
       line-height: 1.1;
     }
-    /* 藍色大型「區隊長核准」兩行方章浮水印 */
+    /* 藍色大型「區隊長核准」兩行方章浮水印（超過 4 小時待中隊/大隊複核） */
     .watermark-l1 {
       position: absolute;
       right: 8px;
@@ -140,6 +141,7 @@
   <!-- 分頁 1：我要請假 / 修改假單 (學員) -->
   <div id="view-apply" class="card hidden">
     <h3 id="apply-title">填寫請假單</h3>
+    <div id="apply-user-bar" class="meta-bar"></div>
     <div id="edit-banner" class="edit-banner hidden"></div>
     <label>假別（僅顯示您可申請的假別）</label>
     <select id="a-type"></select>
@@ -317,6 +319,7 @@
   // ==================================
 
   const INACTIVE_STATUSES = ['已退回', '已撤銷', '已取消'];
+  const L1_FINAL_HOURS_MAX = 4;
   const L3_HOURS_THRESHOLD = 72;
   const API_MAX_RETRIES = 2;
 
@@ -337,6 +340,17 @@
 
   function hideLoading() {
     document.getElementById('loading').classList.add('hidden');
+  }
+
+  function formatStuId(val) {
+    const s = String(val === null || val === undefined ? '' : val).trim();
+    if (!s) return '';
+    return /^\d{1,3}$/.test(s) ? s.padStart(3, '0') : s;
+  }
+
+  function buildStuBadge(val) {
+    const id = formatStuId(val);
+    return id ? `<span class="badge bg-id">${id}</span>` : '';
   }
 
   function getLocalDateStr(offsetDays = 0) {
@@ -432,12 +446,15 @@
     const rawH = Math.floor(diffMin / 60);
     const rawM = diffMin % 60;
     hoursEl.value = hours;
-    if (hours >= L3_HOURS_THRESHOLD) {
+    if (hours <= L1_FINAL_HOURS_MAX) {
+      hintEl.style.color = '#1565c0';
+      hintEl.innerText = `實際經過 ${rawH} 小時 ${rawM} 分鐘 → 計為 ${hours} 小時（4 小時(含)以內由區隊長審核即核准）`;
+    } else if (hours >= L3_HOURS_THRESHOLD) {
       hintEl.style.color = '#e65100';
       hintEl.innerText = `實際經過 ${rawH} 小時 ${rawM} 分鐘 → 計為 ${hours} 小時（滿 72 小時須經中/副中隊長審核後，再呈大/副大隊長批准）`;
     } else {
       hintEl.style.color = '#2e7d32';
-      hintEl.innerText = `實際經過 ${rawH} 小時 ${rawM} 分鐘 → 系統計為 ${hours} 小時`;
+      hintEl.innerText = `實際經過 ${rawH} 小時 ${rawM} 分鐘 → 系統計為 ${hours} 小時（須經區隊長及中/副中隊長審核）`;
     }
     return hours;
   }
@@ -542,13 +559,21 @@
     const u = appData.user;
     const titleLabel = u.職稱 || u.角色;
     const compLabel = (u.角色 === 'L3' || u.角色 === 'Admin') ? '' : `${u.所屬中隊 || ''} `;
-    document.getElementById('userHeader').innerText = `${u.姓名} (${compLabel}${titleLabel})`;
-    document.getElementById('bottom-nav').classList.remove('hidden');
-
+    const stuIdStr = formatStuId(u.學號);
     const isStudent = (u.角色 === 'Student');
     const isApprover = (u.角色 === 'L1' || u.角色 === 'L2' || u.角色 === 'L3');
     const isReviewer = (isApprover || u.角色 === 'Admin');
     const canViewAllCompanies = (u.角色 === 'L3' || u.角色 === 'Admin');
+
+    document.getElementById('userHeader').innerText = isStudent
+      ? `${stuIdStr} ${u.姓名} (${u.所屬中隊 || ''} ${u.班級 || ''})`
+      : `${u.姓名} (${compLabel}${titleLabel})`;
+    document.getElementById('bottom-nav').classList.remove('hidden');
+
+    if (isStudent) {
+      document.getElementById('apply-user-bar').innerHTML =
+        `申請人：${buildStuBadge(stuIdStr)}<strong>${u.姓名}</strong>｜${u.所屬中隊 || ''} ${u.班級 || ''}`;
+    }
 
     if (!isStudent) {
       document.getElementById('nav-apply').classList.add('hidden');
@@ -613,6 +638,7 @@
               <span class="item-title">${r.假別}（${r.請假時數} 小時）</span>
               ${isApproved ? '' : `<span class="badge ${badgeClass}">${r.表單狀態}</span>`}
             </div>
+            <div class="item-sub">${buildStuBadge(r.學號)}${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</div>
             <div class="item-main">${formatDT(r.開始時間)} ~ ${formatDT(r.結束時間)}</div>
             <div class="item-sub">事由：${r.事由}${r.退回原因 ? '｜備註：' + r.退回原因 : ''}</div>
             ${trail ? `<div class="item-sub">${trail}</div>` : ''}
@@ -628,16 +654,18 @@
         : `待簽核案件（${u.所屬中隊}）`;
       document.getElementById('pending-list').innerHTML = appData.pendingReviews.map(r => {
         const trail = buildApprovalTrail(r);
-        const unitText = u.角色 === 'L3' ? `${r.所屬中隊 || ''} ${r.班級 || ''}` : `${r.班級 || ''}`;
+        const l1DirectTag = (u.角色 === 'L1' && Number(r.請假時數) <= L1_FINAL_HOURS_MAX)
+          ? ' <span class="badge bg-ok">區隊長直接核准</span>'
+          : '';
         return `
           <div class="list-item">
             <div class="item-content">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span class="item-title">${r.姓名}（${unitText.trim()}）</span>
+                <span class="item-title">${buildStuBadge(r.學號)}${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</span>
                 <span class="badge bg-wait">${r.表單狀態}</span>
               </div>
               <div class="item-main">
-                <span class="badge bg-type">${r.假別}</span> <strong>${r.請假時數} 小時</strong>
+                <span class="badge bg-type">${r.假別}</span> <strong>${r.請假時數} 小時</strong>${l1DirectTag}
               </div>
               <div class="item-main">${formatDT(r.開始時間)} ~ ${formatDT(r.結束時間)}</div>
               <div class="item-sub">事由：${r.事由}${r.退回原因 ? '｜' + r.退回原因 : ''}</div>
@@ -800,24 +828,29 @@
 
     const startTime = startVal.replace('T', ' ');
     const endTime = endVal.replace('T', ' ');
-    const l3Note = hours >= L3_HOURS_THRESHOLD ? '（滿 72 小時將呈大/副大隊長批准）' : '';
+    let routeNote = '';
+    if (hours <= L1_FINAL_HOURS_MAX) {
+      routeNote = '（4 小時(含)以內由區隊長直接核准）';
+    } else if (hours >= L3_HOURS_THRESHOLD) {
+      routeNote = '（滿 72 小時將呈大/副大隊長批准）';
+    }
 
     if (editingRequestId) {
       await apiCall({
         action: 'editLeave',
         data: { userId: currentUserId, requestId: editingRequestId, leaveType, startTime, endTime, reason }
       });
-      alert(`假單修改完成（共計 ${hours} 小時）${l3Note}！`);
+      alert(`假單修改完成（共計 ${hours} 小時）${routeNote}！`);
     } else {
       await apiCall({
         action: 'submitLeave',
         data: {
-          userId: currentUserId, studentId: u.學號, name: u.姓名,
+          userId: currentUserId, studentId: formatStuId(u.學號), name: u.姓名,
           company: u.所屬中隊, className: u.班級,
           leaveType, startTime, endTime, hours, reason
         }
       });
-      alert(`請假單已送出（共計 ${hours} 小時），等待區隊長審核${l3Note}！`);
+      alert(`請假單已送出（共計 ${hours} 小時），等待區隊長審核${routeNote}！`);
     }
     location.reload();
   }
@@ -926,7 +959,7 @@
         <div class="list-item has-watermark">
           ${watermark}
           <div class="item-content">
-            <div class="item-title">${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</div>
+            <div class="item-title">${buildStuBadge(r.學號)}${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</div>
             <div class="item-main">${formatDT(r.開始時間).slice(5)} ~ ${formatDT(r.結束時間).slice(5)}</div>
             <div class="item-sub">
               <span class="badge bg-type">${r.假別}</span> <strong>${r.請假時數} 小時</strong>${stageNote}
@@ -969,7 +1002,7 @@
           ${watermark}
           <div class="item-content">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span class="item-title">${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</span>
+              <span class="item-title">${buildStuBadge(r.學號)}${r.姓名}（${r.所屬中隊 || ''} ${r.班級 || ''}）</span>
               ${isApproved ? '' : `<span class="badge ${badgeClass}">${r.表單狀態}</span>`}
             </div>
             <div class="item-main">

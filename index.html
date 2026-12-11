@@ -169,10 +169,10 @@
     </div>
   </div>
 
-  <!-- 分頁 3：今日請假狀態 (全體，區隊長核准即顯示) -->
+  <!-- 分頁 3：今日請假狀態 (依角色隔離：學員僅見本人，區隊長以上見中隊/全大隊) -->
   <div id="view-overview" class="card hidden">
     <h3>今日請假狀態（營區出入證明）</h3>
-    <div id="overview-date-bar" class="meta-bar">載入今日名單中...</div>
+    <div id="overview-date-bar" class="meta-bar">載入今日資料中...</div>
     <div id="overview-list"></div>
   </div>
 
@@ -467,7 +467,6 @@
           try {
             json = await res.json();
           } catch (parseErr) {
-            // Google 過載時會回傳 HTML 頁面而非 JSON
             const busyErr = new Error('系統忙碌中');
             busyErr.retryable = true;
             throw busyErr;
@@ -483,7 +482,6 @@
 
           return json.data;
         } catch (err) {
-          // 網路中斷、CORS 擋下過載頁 (TypeError) 或後端回傳 SYSTEM_BUSY 時自動重試
           const isTransient = Boolean(err.retryable) || err instanceof TypeError;
 
           if (isTransient && attempt < API_MAX_RETRIES) {
@@ -904,13 +902,17 @@
   }
 
   async function loadOverview() {
-    const res = await apiCall({ action: 'getDailyOverview' });
+    const res = await apiCall({ action: 'getDailyOverview', userId: currentUserId });
     const list = res.list || [];
     const finalCount = list.filter(r => isOverviewFinalApproved(r)).length;
     const l1Count = list.length - finalCount;
+    const isStudentView = (res.role === 'Student') || ((appData.user || {}).角色 === 'Student');
 
-    document.getElementById('overview-date-bar').innerText =
-      `今日日期：${res.date}｜共 ${list.length} 筆（正式核准 ${finalCount} 筆／區隊長核准 ${l1Count} 筆）`;
+    document.getElementById('overview-date-bar').innerText = isStudentView
+      ? `今日日期：${res.date}｜個人今日請假狀態（共 ${list.length} 筆）`
+      : `今日日期：${res.date}｜範圍：${res.scope || '全部中隊'}｜共 ${list.length} 筆（正式核准 ${finalCount} 筆／區隊長核准 ${l1Count} 筆）`;
+
+    const emptyText = isStudentView ? '您今日無已核准之請假紀錄' : '今日無核准請假人員';
 
     document.getElementById('overview-list').innerHTML = list.map(r => {
       const isFinal = isOverviewFinalApproved(r);
@@ -931,7 +933,7 @@
             </div>
           </div>
         </div>`;
-    }).join('') || '<p class="empty-msg">今日無核准請假人員</p>';
+    }).join('') || `<p class="empty-msg">${emptyText}</p>`;
   }
 
   async function loadRangeQuery() {
